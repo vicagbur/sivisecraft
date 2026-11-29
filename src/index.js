@@ -11,10 +11,14 @@
 const ALLOWED_ORIGINS = new Set([
     "https://www.sivisecraft.es",
     "https://sivisecraft.es",
+    "https://www.espaciosintra.es",
+    "https://espaciosintra.es",
     "http://localhost:8787",
     "http://127.0.0.1:8787",
     "http://localhost:8080",
-    "http://127.0.0.1:8080"
+    "http://127.0.0.1:8080",
+    "http://localhost:8896",
+    "http://127.0.0.1:8896"
 ]);
 
 const FREE_SHIPPING_THRESHOLD_CENTS = 4500; // 45,00 €
@@ -528,6 +532,33 @@ async function ensureTables(db) {
 
         await db.prepare(`CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at)`).run();
 
+        // Tablas aisladas para Espacio Sintra (www.espaciosintra.es — Holding Analytics)
+        await db.prepare(`
+            CREATE TABLE IF NOT EXISTS espaciosintra_telemetry (
+                session_id TEXT PRIMARY KEY,
+                visitor_hash TEXT NOT NULL,
+                path TEXT NOT NULL DEFAULT '/',
+                referrer TEXT DEFAULT 'Directo / WhatsApp',
+                device_type TEXT DEFAULT 'mobile',
+                duration_sec INTEGER DEFAULT 0,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+        `).run();
+        await db.prepare(`CREATE INDEX IF NOT EXISTS idx_es_telemetry_visitor ON espaciosintra_telemetry(visitor_hash)`).run();
+        await db.prepare(`CREATE INDEX IF NOT EXISTS idx_es_telemetry_created ON espaciosintra_telemetry(created_at)`).run();
+
+        await db.prepare(`
+            CREATE TABLE IF NOT EXISTS espaciosintra_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_name TEXT NOT NULL,
+                event_target TEXT DEFAULT '',
+                created_at TEXT NOT NULL
+            )
+        `).run();
+        await db.prepare(`CREATE INDEX IF NOT EXISTS idx_es_events_name ON espaciosintra_events(event_name)`).run();
+        await db.prepare(`CREATE INDEX IF NOT EXISTS idx_es_events_created ON espaciosintra_events(created_at)`).run();
+
         _tablesEnsured = true;
     } catch (err) {
         console.error("D1 ensureTables error:", err);
@@ -573,14 +604,24 @@ function cleanReferrer(ref) {
     }
 }
 
+function resolveTelemetryProject(bodyProject, request) {
+    const p = String(bodyProject || "").trim().toLowerCase();
+    if (p === "espaciosintra" || p === "espacio-sintra") return "espaciosintra";
+    const origin = (request?.headers?.get("Origin") || "").toLowerCase();
+    if (origin.includes("espaciosintra.es")) return "espaciosintra";
+    return "sivisecraft";
+}
+
 async function handleTelemetry(request, env, corsOrigin) {
     const jsonHeaders = { "Content-Type": "application/json", ...getSecurityHeaders(corsOrigin) };
     try {
         const body = await request.json().catch(() => ({}));
-        const { session_id, path, referrer, duration_sec } = body || {};
+        const { session_id, path, referrer, duration_sec, project: bodyProject } = body || {};
         if (!session_id || typeof session_id !== "string" || session_id.length > 64) {
             return new Response(JSON.stringify({ ok: false, error: "INVALID_SESSION" }), { status: 400, headers: jsonHeaders });
         }
+        const project = resolveTelemetryProject(bodyProject, request);
+        const table = project === "espaciosintra" ? "espaciosintra_telemetry" : "web_telemetry";
         const ua = request.headers.get("user-agent") || "";
         const visitor_hash = await calculateVisitorHash(request, env);
         const device_type = detectDeviceType(ua);
@@ -592,17 +633,17 @@ async function handleTelemetry(request, env, corsOrigin) {
         if (env.DB) {
             await ensureTables(env.DB);
             await env.DB.prepare(`
-                INSERT INTO web_telemetry (session_id, visitor_hash, path, referrer, device_type, duration_sec, created_at, updated_at)
+                INSERT INTO ${table} (session_id, visitor_hash, path, referrer, device_type, duration_sec, created_at, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(session_id) DO UPDATE SET
-                    duration_sec = MAX(web_telemetry.duration_sec, excluded.duration_sec),
+                    duration_sec = MAX(${table}.duration_sec, excluded.duration_sec),
                     updated_at = excluded.updated_at
             `).bind(session_id, visitor_hash, cleanPath, cleanRef, device_type, duration, now, now).run();
-        } else {
+        } else if (project === "sivisecraft") {
             recordInMemoryTelemetry({ session_id, visitor_hash, path: cleanPath, referrer: cleanRef, device_type, duration_sec: duration, created_at: now, updated_at: now });
         }
 
-        return new Response(JSON.stringify({ ok: true, stored: Boolean(env.DB) }), { status: 200, headers: jsonHeaders });
+        return new Response(JSON.stringify({ ok: true, project, stored: Boolean(env.DB) }), { status: 200, headers: jsonHeaders });
     } catch (e) {
         return new Response(JSON.stringify({ ok: false, error: e.message }), { status: 500, headers: jsonHeaders });
     }
@@ -612,10 +653,12 @@ async function handleEvents(request, env, corsOrigin) {
     const jsonHeaders = { "Content-Type": "application/json", ...getSecurityHeaders(corsOrigin) };
     try {
         const body = await request.json().catch(() => ({}));
-        const { event_name, event_target } = body || {};
+        const { event_name, event_target, project: bodyProject } = body || {};
         if (!event_name || typeof event_name !== "string" || event_name.length > 64) {
             return new Response(JSON.stringify({ ok: false, error: "INVALID_EVENT" }), { status: 400, headers: jsonHeaders });
         }
+        const project = resolveTelemetryProject(bodyProject, request);
+        const table = project === "espaciosintra" ? "espaciosintra_events" : "analytics_events";
         const cleanName = event_name.trim().slice(0, 64);
         const cleanTarget = String(event_target || "").trim().slice(0, 128);
         const now = new Date().toISOString();
@@ -623,17 +666,117 @@ async function handleEvents(request, env, corsOrigin) {
         if (env.DB) {
             await ensureTables(env.DB);
             await env.DB.prepare(`
-                INSERT INTO analytics_events (event_name, event_target, created_at)
+                INSERT INTO ${table} (event_name, event_target, created_at)
                 VALUES (?, ?, ?)
             `).bind(cleanName, cleanTarget, now).run();
-        } else {
+        } else if (project === "sivisecraft") {
             recordInMemoryEvent({ event_name: cleanName, event_target: cleanTarget, created_at: now });
         }
 
-        return new Response(JSON.stringify({ ok: true, stored: Boolean(env.DB) }), { status: 200, headers: jsonHeaders });
+        return new Response(JSON.stringify({ ok: true, project, stored: Boolean(env.DB) }), { status: 200, headers: jsonHeaders });
     } catch (e) {
         return new Response(JSON.stringify({ ok: false, error: e.message }), { status: 500, headers: jsonHeaders });
     }
+}
+
+async function handleEspacioSintraAdminStats(env, jsonHeaders) {
+    if (!env.DB) {
+        return new Response(JSON.stringify({
+            ok: true,
+            project: "espaciosintra",
+            storage: "no_d1",
+            traffic: {
+                total_pageviews: 0, unique_visitors: 0, today_pageviews: 0, today_unique_visitors: 0,
+                returning_visitors: 0, retention_rate_pct: 0, avg_duration_sec: 0,
+                by_device: { mobile: 0, desktop: 0 }, by_source: {}, top_pages: [],
+                whatsapp_clicks_today: 0, whatsapp_by_source: [],
+                funnel: { landing_views: 0, tarifas_views: 0, galeria_views: 0, reservar_views: 0, tarifa_selects: 0, whatsapp_clicks: 0, phone_clicks: 0 }
+            }
+        }), { status: 200, headers: jsonHeaders });
+    }
+    await ensureTables(env.DB);
+    const [
+        totalPvRow,
+        uniqVisRow,
+        todayPvRow,
+        todayUniqRow,
+        returningRow,
+        avgDurRow,
+        byDeviceRows,
+        bySourceRows,
+        topPagesRows,
+        landingViewsRow,
+        tarifasViewsRow,
+        galeriaViewsRow,
+        reservarViewsRow,
+        tarifaSelectsRow,
+        waClicksRow,
+        waTodayRow,
+        phoneClicksRow,
+        waBySourceRows
+    ] = await Promise.all([
+        env.DB.prepare("SELECT COUNT(*) as c FROM espaciosintra_telemetry").first(),
+        env.DB.prepare("SELECT COUNT(DISTINCT visitor_hash) as c FROM espaciosintra_telemetry").first(),
+        env.DB.prepare("SELECT COUNT(*) as c FROM espaciosintra_telemetry WHERE created_at >= date('now')").first(),
+        env.DB.prepare("SELECT COUNT(DISTINCT visitor_hash) as c FROM espaciosintra_telemetry WHERE created_at >= date('now')").first(),
+        env.DB.prepare("SELECT COUNT(*) as c FROM (SELECT visitor_hash FROM espaciosintra_telemetry GROUP BY visitor_hash HAVING COUNT(*) > 1)").first(),
+        env.DB.prepare("SELECT ROUND(AVG(duration_sec)) as c FROM espaciosintra_telemetry WHERE duration_sec > 0").first(),
+        env.DB.prepare("SELECT device_type, COUNT(*) as count FROM espaciosintra_telemetry GROUP BY device_type").all(),
+        env.DB.prepare("SELECT referrer, COUNT(*) as count FROM espaciosintra_telemetry GROUP BY referrer ORDER BY count DESC LIMIT 8").all(),
+        env.DB.prepare("SELECT path, COUNT(*) as count FROM espaciosintra_telemetry GROUP BY path ORDER BY count DESC LIMIT 10").all(),
+        env.DB.prepare("SELECT COUNT(*) as c FROM espaciosintra_telemetry WHERE path = '/' OR path = '/index.html'").first(),
+        env.DB.prepare("SELECT COUNT(*) as c FROM espaciosintra_telemetry WHERE path LIKE '/tarifas%'").first(),
+        env.DB.prepare("SELECT COUNT(*) as c FROM espaciosintra_telemetry WHERE path LIKE '/galeria%'").first(),
+        env.DB.prepare("SELECT COUNT(*) as c FROM espaciosintra_telemetry WHERE path LIKE '/reservar%'").first(),
+        env.DB.prepare("SELECT COUNT(*) as c FROM espaciosintra_events WHERE event_name = 'select_tarifa'").first(),
+        env.DB.prepare("SELECT COUNT(*) as c FROM espaciosintra_events WHERE event_name = 'click_whatsapp'").first(),
+        env.DB.prepare("SELECT COUNT(*) as c FROM espaciosintra_events WHERE event_name = 'click_whatsapp' AND created_at >= date('now')").first(),
+        env.DB.prepare("SELECT COUNT(*) as c FROM espaciosintra_events WHERE event_name = 'click_phone'").first(),
+        env.DB.prepare("SELECT event_target as source, COUNT(*) as count FROM espaciosintra_events WHERE event_name = 'click_whatsapp' AND event_target != '' GROUP BY event_target ORDER BY count DESC LIMIT 10").all()
+    ]);
+
+    const totalVisitors = uniqVisRow?.c || 0;
+    const returningVisitors = returningRow?.c || 0;
+    const retentionPct = totalVisitors > 0 ? Math.round((returningVisitors / totalVisitors) * 1000) / 10 : 0;
+    const waClicks = waClicksRow?.c || 0;
+    const totalPv = totalPvRow?.c || 0;
+    const conversionPct = totalVisitors > 0 ? Math.round((waClicks / totalVisitors) * 1000) / 10 : 0;
+
+    const byDevice = { mobile: 0, desktop: 0 };
+    (byDeviceRows?.results || []).forEach(r => { byDevice[r.device_type] = r.count; });
+
+    const bySource = {};
+    (bySourceRows?.results || []).forEach(r => { bySource[r.referrer] = r.count; });
+
+    return new Response(JSON.stringify({
+        ok: true,
+        project: "espaciosintra",
+        storage: "d1",
+        traffic: {
+            total_pageviews: totalPv,
+            unique_visitors: totalVisitors,
+            today_pageviews: todayPvRow?.c || 0,
+            today_unique_visitors: todayUniqRow?.c || 0,
+            returning_visitors: returningVisitors,
+            retention_rate_pct: retentionPct,
+            avg_duration_sec: avgDurRow?.c || 0,
+            whatsapp_conversion_pct: conversionPct,
+            whatsapp_clicks_today: waTodayRow?.c || 0,
+            by_device: byDevice,
+            by_source: bySource,
+            top_pages: topPagesRows?.results || [],
+            whatsapp_by_source: waBySourceRows?.results || [],
+            funnel: {
+                landing_views: landingViewsRow?.c || 0,
+                tarifas_views: tarifasViewsRow?.c || 0,
+                galeria_views: galeriaViewsRow?.c || 0,
+                reservar_views: reservarViewsRow?.c || 0,
+                tarifa_selects: tarifaSelectsRow?.c || 0,
+                whatsapp_clicks: waClicks,
+                phone_clicks: phoneClicksRow?.c || 0
+            }
+        }
+    }), { status: 200, headers: jsonHeaders });
 }
 
 async function handleAdminStats(request, env, url, corsOrigin) {
@@ -648,6 +791,11 @@ async function handleAdminStats(request, env, url, corsOrigin) {
     const providedKey = request.headers.get("X-Admin-Key") || url.searchParams.get("key");
     if (!providedKey || providedKey !== adminKey) {
         return new Response(JSON.stringify({ ok: false, error: "UNAUTHORIZED" }), { status: 401, headers: jsonHeaders });
+    }
+
+    const reqProject = (url.searchParams.get("project") || "").trim().toLowerCase();
+    if (reqProject === "espaciosintra" || reqProject === "espacio-sintra") {
+        return handleEspacioSintraAdminStats(env, jsonHeaders);
     }
 
     if (env.DB) {
