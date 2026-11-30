@@ -843,74 +843,110 @@ const PASSPORT_DATA = {
     milestones: [
         {
             date: "28 Noviembre 2026",
+            dateEn: "Nov 28, 2026",
             badge: "Nuevo País Desbloqueado",
+            badgeEn: "New Country Unlocked",
             badgeType: "gold",
             title: "🇨🇦 ¡Canadá (New Ross) desbloqueado con el 1er Calendario Derpy!",
+            titleEn: "🇨🇦 Canada (New Ross) unlocked with our 1st Derpy Advent Calendar!",
             desc: "Natasha desde New Ross (Canadá) estrena nuestro primer Calendario de Adviento de Derpy con 24 charms y convierte a Canadá en el territorio nº 23 del Pasaporte SiviseCraft.",
+            descEn: "Natasha from New Ross (Canada) receives our very first Derpy Advent Calendar with 24 charms, making Canada territory #23 on the SiviseCraft Passport.",
             icon: "🍁"
         },
         {
             date: "Noviembre 2026",
+            dateEn: "November 2026",
             badge: "Récord de Distancia · Oceanía",
+            badgeEn: "Distance Record · Oceania",
             badgeType: "accent",
             title: "🇦🇺 ¡Llegamos hasta Australia (Doncaster) — +17.300 km!",
+            titleEn: "🇦🇺 We reached Australia (Doncaster) — 17,300+ km away!",
             desc: "Nuestro expositor Tiny Tan Morado cruza medio planeta hasta Doncaster (Australia). ¡3 continentes conquistados desde Madrid!",
+            descEn: "Our Purple Tiny Tan display stand travels halfway across the globe to Doncaster, Australia. 3 continents unlocked from Madrid!",
             icon: "🦘"
         },
         {
             date: "Octubre 2026",
+            dateEn: "October 2026",
             badge: "Expansión Europea",
+            badgeEn: "European Expansion",
             badgeType: "teal",
             title: "🇫🇮 🇪🇪 🇭🇺 🇹🇷 🇬🇷 🇨🇿 ¡6 nuevos destinos europeos y euroasiáticos!",
+            titleEn: "🇫🇮 🇪🇪 🇭🇺 🇹🇷 🇬🇷 🇨🇿 6 new European & Eurasian destinations!",
             desc: "Helsinki (Finlandia), Tallin (Estonia), Hungría, República Checa, Grecia y Turquía se suman al mapa oficial de coleccionistas SiviseCraft.",
+            descEn: "Helsinki (Finland), Tallinn (Estonia), Hungary, Czech Republic, Greece, and Turkey join the official SiviseCraft collector map.",
             icon: "🌍"
         },
         {
             date: "12 Octubre 2026",
+            dateEn: "Oct 12, 2026",
             badge: "Nuevo País Desbloqueado",
+            badgeEn: "New Country Unlocked",
             badgeType: "accent",
             title: "🇩🇰 Dinamarca entra en el Pasaporte SiviseCraft",
+            titleEn: "🇩🇰 Denmark joins the SiviseCraft Passport",
             desc: "Nuestro primer expositor 3D emprende viaje directo a Copenhague. ¡El frío nórdico tiene ahora un pedacito de diseño hecho en Madrid!",
+            descEn: "Our first 3D display stand heads straight to Copenhagen. The Nordic chill now has a little piece of Madrid craftsmanship!",
             icon: "🚀"
         },
         {
             date: "15 Septiembre 2026",
+            dateEn: "Sep 15, 2026",
             badge: "Hito Transatlántico",
+            badgeEn: "Transatlantic Milestone",
             badgeType: "gold",
             title: "🇺🇸 ¡Cruzamos el charco! Desbloqueado Estados Unidos",
+            titleEn: "🇺🇸 Across the pond! United States unlocked",
             desc: "Un coleccionista de Austin (Texas) nos encarga un set personalizado. Las creaciones del taller cruzan oficialmente el océano.",
+            descEn: "A collector in Austin (Texas) orders a custom set. Our Madrid workshop creations officially cross the Atlantic Ocean.",
             icon: "✈️"
         },
         {
             date: "24 Julio 2026",
+            dateEn: "Jul 24, 2026",
             badge: "Reseña 5★ Internacional",
+            badgeEn: "International 5★ Review",
             badgeType: "teal",
             title: "🇷🇴 Rumanía (Cluj): 'Honestly made my day!'",
+            titleEn: "🇷🇴 Romania (Cluj): 'Honestly made my day!'",
             desc: "Alexandra desde Cluj-Napoca recibe su pack de 2 expositores con llaveros sorpresa y nota manuscrita, y nos deja esta preciosa reseña 5 estrellas.",
+            descEn: "Alexandra in Cluj-Napoca receives her 2-stand bundle with surprise 3D keychains and a handwritten note, leaving this wonderful 5-star review.",
             icon: "⭐"
         },
         {
             date: "10 Marzo 2026",
+            dateEn: "Mar 10, 2026",
             badge: "Superventas Europeo",
+            badgeEn: "European Bestseller",
             badgeType: "blue",
             title: "🇩🇪 Alemania se consolida como 2º mayor destino",
+            titleEn: "🇩🇪 Germany becomes our #2 largest destination",
             desc: "Superamos los 25 pedidos enviados a territorio alemán (Berlín, Múnich, Frankfurt, Colonia...). ¡Vielen Dank!",
+            descEn: "Over 25 parcels shipped across Germany (Berlin, Munich, Frankfurt, Essen, Cologne...). Vielen Dank!",
             icon: "📦"
         },
         {
             date: "09 Febrero 2026",
+            dateEn: "Feb 09, 2026",
             badge: "Nuevo País Desbloqueado",
+            badgeEn: "New Country Unlocked",
             badgeType: "accent",
             title: "🇮🇹 ¡Ciao Italia! Milán estrena expositor Friends",
+            titleEn: "🇮🇹 Ciao Italia! Milan debuts our Friends display stand",
             desc: "Paolo recibe su expositor en Milán para su colección de cafetería Central Perk. ¡Grande Paolo!",
+            descEn: "Paolo receives his display stand in Milan for his Central Perk Friends collection. Grande Paolo!",
             icon: "🍕"
         },
         {
             date: "15 Octubre 2025",
+            dateEn: "Oct 15, 2025",
             badge: "Génesis del Taller",
+            badgeEn: "Workshop Genesis",
             badgeType: "dark",
             title: "🇪🇸 Sale el Envío #SC-001 desde nuestro taller en Madrid",
+            titleEn: "🇪🇸 Shipment #SC-001 leaves our Madrid workshop",
             desc: "Víctor calibra la Bambu Lab A1, prepara la superficie de impresión y empaqueta el primer pedido de la historia de SiviseCraft.",
+            descEn: "Víctor calibrates the Bambu Lab A1, preps the print bed, and packs the very first order in SiviseCraft history.",
             icon: "🌱"
         }
     ]
@@ -2206,11 +2242,11 @@ function renderPassportPage() {
                 <div class="milestone-icon">${m.icon}</div>
                 <div class="milestone-body">
                     <div class="milestone-header">
-                        <span class="milestone-badge ${m.badgeType || ''}">${m.badge}</span>
-                        <span class="milestone-date">${m.date}</span>
+                        <span class="milestone-badge ${m.badgeType || ''}">${isEn ? (m.badgeEn || m.badge) : m.badge}</span>
+                        <span class="milestone-date">${isEn ? (m.dateEn || m.date) : m.date}</span>
                     </div>
-                    <h4 class="milestone-title">${replaceFlagEmojisWithImg(m.title)}</h4>
-                    <p class="milestone-desc">${replaceFlagEmojisWithImg(m.desc)}</p>
+                    <h4 class="milestone-title">${replaceFlagEmojisWithImg(isEn ? (m.titleEn || m.title) : m.title)}</h4>
+                    <p class="milestone-desc">${replaceFlagEmojisWithImg(isEn ? (m.descEn || m.desc) : m.desc)}</p>
                 </div>
             </div>
         `).join("");
@@ -2226,8 +2262,22 @@ function renderPassportPage() {
             FI: "Finland", HU: "Hungary", TR: "Turkey", GR: "Greece",
             EE: "Estonia", CZ: "Czech Republic"
         };
+        const statusEnMap = {
+            "Taller Base (Madrid)": "Home Workshop (Madrid)",
+            "Top 1 Internacional": "Top #1 International",
+            "Desbloqueado": "Unlocked",
+            "Transatlántico": "Transatlantic",
+            "Nórdico": "Nordic",
+            "Oceanía 🦘": "Oceania 🦘",
+            "Báltico": "Baltic",
+            "Europa del Este": "Eastern Europe",
+            "Europa Central": "Central Europe",
+            "Mediterráneo": "Mediterranean",
+            "Euroasiático": "Eurasia"
+        };
         countriesMount.innerHTML = PASSPORT_DATA.unlockedCountries.map(c => {
             const dispName = isEn ? (countryEnNames[c.code] || c.name) : c.name;
+            const dispStatus = isEn ? (statusEnMap[c.status] || c.status) : c.status;
             const orderWord = isEn ? (c.orders === 1 ? "order" : "orders") : (c.orders === 1 ? "pedido" : "pedidos");
             return `
             <div class="country-card">
@@ -2236,7 +2286,7 @@ function renderPassportPage() {
                         <img src="img/flags/${c.code.toLowerCase()}.svg" class="country-flag-img" alt="${dispName}" loading="lazy">
                         <div>
                             <div class="country-name">${dispName}</div>
-                            <span style="font-size:0.75rem; color:var(--text-secondary); font-weight:600;">${c.status}</span>
+                            <span style="font-size:0.75rem; color:var(--text-secondary); font-weight:600;">${dispStatus}</span>
                         </div>
                     </div>
                     <div class="country-orders-badge">${c.orders} ${orderWord}</div>
