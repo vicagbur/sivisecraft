@@ -13,6 +13,8 @@ const ALLOWED_ORIGINS = new Set([
     "https://sivisecraft.es",
     "https://www.espaciosintra.es",
     "https://espaciosintra.es",
+    "https://www.sivisestudio.es",
+    "https://sivisestudio.es",
     "http://localhost:8787",
     "http://127.0.0.1:8787",
     "http://localhost:8080",
@@ -559,6 +561,33 @@ async function ensureTables(db) {
         await db.prepare(`CREATE INDEX IF NOT EXISTS idx_es_events_name ON espaciosintra_events(event_name)`).run();
         await db.prepare(`CREATE INDEX IF NOT EXISTS idx_es_events_created ON espaciosintra_events(created_at)`).run();
 
+        // Tablas aisladas para Sivise Studio (www.sivisestudio.es — Holding Analytics)
+        await db.prepare(`
+            CREATE TABLE IF NOT EXISTS sivisestudio_telemetry (
+                session_id TEXT PRIMARY KEY,
+                visitor_hash TEXT NOT NULL,
+                path TEXT NOT NULL DEFAULT '/',
+                referrer TEXT DEFAULT 'Directo / WhatsApp',
+                device_type TEXT DEFAULT 'mobile',
+                duration_sec INTEGER DEFAULT 0,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+        `).run();
+        await db.prepare(`CREATE INDEX IF NOT EXISTS idx_ss_telemetry_visitor ON sivisestudio_telemetry(visitor_hash)`).run();
+        await db.prepare(`CREATE INDEX IF NOT EXISTS idx_ss_telemetry_created ON sivisestudio_telemetry(created_at)`).run();
+
+        await db.prepare(`
+            CREATE TABLE IF NOT EXISTS sivisestudio_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_name TEXT NOT NULL,
+                event_target TEXT DEFAULT '',
+                created_at TEXT NOT NULL
+            )
+        `).run();
+        await db.prepare(`CREATE INDEX IF NOT EXISTS idx_ss_events_name ON sivisestudio_events(event_name)`).run();
+        await db.prepare(`CREATE INDEX IF NOT EXISTS idx_ss_events_created ON sivisestudio_events(created_at)`).run();
+
         _tablesEnsured = true;
     } catch (err) {
         console.error("D1 ensureTables error:", err);
@@ -607,8 +636,10 @@ function cleanReferrer(ref) {
 function resolveTelemetryProject(bodyProject, request) {
     const p = String(bodyProject || "").trim().toLowerCase();
     if (p === "espaciosintra" || p === "espacio-sintra") return "espaciosintra";
+    if (p === "sivisestudio" || p === "sivise-studio") return "sivisestudio";
     const origin = (request?.headers?.get("Origin") || "").toLowerCase();
     if (origin.includes("espaciosintra.es")) return "espaciosintra";
+    if (origin.includes("sivisestudio.es")) return "sivisestudio";
     return "sivisecraft";
 }
 
@@ -621,7 +652,9 @@ async function handleTelemetry(request, env, corsOrigin) {
             return new Response(JSON.stringify({ ok: false, error: "INVALID_SESSION" }), { status: 400, headers: jsonHeaders });
         }
         const project = resolveTelemetryProject(bodyProject, request);
-        const table = project === "espaciosintra" ? "espaciosintra_telemetry" : "web_telemetry";
+        const table = project === "espaciosintra"
+            ? "espaciosintra_telemetry"
+            : (project === "sivisestudio" ? "sivisestudio_telemetry" : "web_telemetry");
         const ua = request.headers.get("user-agent") || "";
         const visitor_hash = await calculateVisitorHash(request, env);
         const device_type = detectDeviceType(ua);
@@ -658,7 +691,9 @@ async function handleEvents(request, env, corsOrigin) {
             return new Response(JSON.stringify({ ok: false, error: "INVALID_EVENT" }), { status: 400, headers: jsonHeaders });
         }
         const project = resolveTelemetryProject(bodyProject, request);
-        const table = project === "espaciosintra" ? "espaciosintra_events" : "analytics_events";
+        const table = project === "espaciosintra"
+            ? "espaciosintra_events"
+            : (project === "sivisestudio" ? "sivisestudio_events" : "analytics_events");
         const cleanName = event_name.trim().slice(0, 64);
         const cleanTarget = String(event_target || "").trim().slice(0, 128);
         const now = new Date().toISOString();
@@ -779,6 +814,74 @@ async function handleEspacioSintraAdminStats(env, jsonHeaders) {
     }), { status: 200, headers: jsonHeaders });
 }
 
+async function handleSiviseStudioAdminStats(env, jsonHeaders) {
+    if (!env.DB) {
+        return new Response(JSON.stringify({
+            ok: true,
+            project: "sivisestudio",
+            storage: "no_d1",
+            traffic: {
+                total_pageviews: 0, unique_visitors: 0, today_pageviews: 0, today_unique_visitors: 0,
+                returning_visitors: 0, retention_rate_pct: 0, avg_duration_sec: 0,
+                by_device: { mobile: 0, desktop: 0 }, by_source: {}, top_pages: [],
+                funnel: { landing_views: 0, blog_views: 0, project_opens: 0, contact_submits: 0 }
+            }
+        }), { status: 200, headers: jsonHeaders });
+    }
+    await ensureTables(env.DB);
+    const [
+        totalPvRow, uniqVisRow, todayPvRow, todayUniqRow, returningRow, avgDurRow,
+        byDeviceRows, bySourceRows, topPagesRows,
+        landingViewsRow, blogViewsRow, projectOpensRow, contactSubmitsRow
+    ] = await Promise.all([
+        env.DB.prepare("SELECT COUNT(*) as c FROM sivisestudio_telemetry").first(),
+        env.DB.prepare("SELECT COUNT(DISTINCT visitor_hash) as c FROM sivisestudio_telemetry").first(),
+        env.DB.prepare("SELECT COUNT(*) as c FROM sivisestudio_telemetry WHERE created_at >= date('now')").first(),
+        env.DB.prepare("SELECT COUNT(DISTINCT visitor_hash) as c FROM sivisestudio_telemetry WHERE created_at >= date('now')").first(),
+        env.DB.prepare("SELECT COUNT(*) as c FROM (SELECT visitor_hash FROM sivisestudio_telemetry GROUP BY visitor_hash HAVING COUNT(*) > 1)").first(),
+        env.DB.prepare("SELECT ROUND(AVG(duration_sec)) as c FROM sivisestudio_telemetry WHERE duration_sec > 0").first(),
+        env.DB.prepare("SELECT device_type, COUNT(*) as count FROM sivisestudio_telemetry GROUP BY device_type").all(),
+        env.DB.prepare("SELECT referrer, COUNT(*) as count FROM sivisestudio_telemetry GROUP BY referrer ORDER BY count DESC LIMIT 8").all(),
+        env.DB.prepare("SELECT path, COUNT(*) as count FROM sivisestudio_telemetry GROUP BY path ORDER BY count DESC LIMIT 10").all(),
+        env.DB.prepare("SELECT COUNT(*) as c FROM sivisestudio_telemetry WHERE path = '/' OR path = '/index.html'").first(),
+        env.DB.prepare("SELECT COUNT(*) as c FROM sivisestudio_telemetry WHERE path LIKE '%blog%'").first(),
+        env.DB.prepare("SELECT COUNT(*) as c FROM sivisestudio_events WHERE event_name = 'open_project'").first(),
+        env.DB.prepare("SELECT COUNT(*) as c FROM sivisestudio_events WHERE event_name = 'contact_submit'").first()
+    ]);
+
+    const totalVisitors = uniqVisRow?.c || 0;
+    const returningVisitors = returningRow?.c || 0;
+    const retentionPct = totalVisitors > 0 ? Math.round((returningVisitors / totalVisitors) * 1000) / 10 : 0;
+    const byDevice = { mobile: 0, desktop: 0 };
+    (byDeviceRows?.results || []).forEach(r => { byDevice[r.device_type] = r.count; });
+    const bySource = {};
+    (bySourceRows?.results || []).forEach(r => { bySource[r.referrer] = r.count; });
+
+    return new Response(JSON.stringify({
+        ok: true,
+        project: "sivisestudio",
+        storage: "d1",
+        traffic: {
+            total_pageviews: totalPvRow?.c || 0,
+            unique_visitors: totalVisitors,
+            today_pageviews: todayPvRow?.c || 0,
+            today_unique_visitors: todayUniqRow?.c || 0,
+            returning_visitors: returningVisitors,
+            retention_rate_pct: retentionPct,
+            avg_duration_sec: avgDurRow?.c || 0,
+            by_device: byDevice,
+            by_source: bySource,
+            top_pages: topPagesRows?.results || [],
+            funnel: {
+                landing_views: landingViewsRow?.c || 0,
+                blog_views: blogViewsRow?.c || 0,
+                project_opens: projectOpensRow?.c || 0,
+                contact_submits: contactSubmitsRow?.c || 0
+            }
+        }
+    }), { status: 200, headers: jsonHeaders });
+}
+
 async function handleAdminStats(request, env, url, corsOrigin) {
     const jsonHeaders = {
         "Content-Type": "application/json",
@@ -796,6 +899,9 @@ async function handleAdminStats(request, env, url, corsOrigin) {
     const reqProject = (url.searchParams.get("project") || "").trim().toLowerCase();
     if (reqProject === "espaciosintra" || reqProject === "espacio-sintra") {
         return handleEspacioSintraAdminStats(env, jsonHeaders);
+    }
+    if (reqProject === "sivisestudio" || reqProject === "sivise-studio") {
+        return handleSiviseStudioAdminStats(env, jsonHeaders);
     }
 
     if (env.DB) {
