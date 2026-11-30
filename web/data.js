@@ -624,12 +624,12 @@ const VERIFIED_REVIEWS = [
 // ============================================================================
 const PASSPORT_DATA = {
     stats: {
-        totalOrders: 170,
-        totalCountries: 16,
-        totalCities: 56,
+        totalOrders: 270,
+        totalCountries: 23,
+        totalCities: 78,
         averageRating: "4.9★",
-        kmTraveled: "+47.200 km",
-        bambuHours: "+1.960 h"
+        kmTraveled: "+86.500 km",
+        bambuHours: "+2.450 h"
     },
     unlockedCountries: [
         {
@@ -637,90 +637,81 @@ const PASSPORT_DATA = {
             flag: "🇪🇸",
             name: "España",
             status: "Taller Base (Madrid)",
-            orders: 86,
-            percentage: 51,
-            cities: ["Madrid", "Barcelona", "Valencia", "Sevilla", "Zaragoza", "Málaga", "Bilbao", "Alicante", "Valladolid", "Vigo", "Gijón", "Palma de Mallorca", "Murcia", "Granada", "Córdoba", "Toledo", "Santander", "Oviedo", "Salamanca", "Santiago", "Badajoz", "Pamplona", "Albacete", "Castellón"]
+            orders: 155,
+            percentage: 57,
+            cities: ["Madrid", "Barcelona", "Valencia", "Sevilla", "Zaragoza", "Málaga", "Bilbao", "Alicante", "Valladolid", "A Coruña", "Gijón", "Oviedo", "Murcia", "Córdoba", "Toledo", "Santander", "Salamanca", "Vitoria", "Lugo", "Gerona", "Teruel", "Cádiz", "Algeciras", "Marbella", "Sabadell", "Terrassa", "Guadalajara", "Castellón", "Inca", "Manacor", "Ferrol", "Mérida", "Barakaldo", "Navarra", "La Rioja"]
         },
         {
             code: "DE",
             flag: "🇩🇪",
             name: "Alemania",
             status: "Top 1 Internacional",
-            orders: 26,
-            percentage: 15,
-            cities: ["Berlín", "Múnich", "Hamburgo", "Frankfurt", "Colonia", "Stuttgart", "Düsseldorf", "Leipzig", "Dresde"]
+            orders: 36,
+            percentage: 14,
+            cities: ["Essen", "Borsdorf", "Bedburg", "Castrop-Rauxel", "Neufeld", "Stadland", "Berlín", "Múnich", "Frankfurt"]
         },
         {
             code: "FR",
             flag: "🇫🇷",
             name: "Francia",
             status: "Desbloqueado",
-            orders: 16,
-            percentage: 10,
-            cities: ["París", "Lyon", "Marsella", "Burdeos", "Toulouse", "Estrasburgo", "Nantes", "Lille"]
+            orders: 18,
+            percentage: 7,
+            cities: ["París", "Nantes", "Lyon", "Marsella", "Burdeos", "Toulouse"]
         },
         {
             code: "IT",
             flag: "🇮🇹",
             name: "Italia",
             status: "Desbloqueado",
-            orders: 12,
-            percentage: 7,
-            cities: ["Roma", "Milán", "Florencia", "Turín", "Bolonia", "Nápoles", "Verona"]
-        },
-        {
-            code: "GB",
-            flag: "🇬🇧",
-            name: "Reino Unido",
-            status: "Desbloqueado",
-            orders: 11,
-            percentage: 7,
-            cities: ["Londres", "Manchester", "Edimburgo", "Birmingham", "Bristol", "Leeds"]
+            orders: 14,
+            percentage: 5,
+            cities: ["Milán", "Roma", "Florencia", "Turín", "Bolonia"]
         },
         {
             code: "NL",
             flag: "🇳🇱",
             name: "Países Bajos",
             status: "Desbloqueado",
-            orders: 7,
+            orders: 10,
             percentage: 4,
-            cities: ["Ámsterdam", "Róterdam", "Utrecht", "Eindhoven", "La Haya"]
-        },
-        {
-            code: "BE",
-            flag: "🇧🇪",
-            name: "Bélgica",
-            status: "Desbloqueado",
-            orders: 5,
-            percentage: 3,
-            cities: ["Bruselas", "Amberes", "Gante", "Brujas", "Lieja"]
+            cities: ["Róterdam", "Ámsterdam", "Utrecht", "La Haya"]
         },
         {
             code: "PT",
             flag: "🇵🇹",
             name: "Portugal",
             status: "Desbloqueado",
-            orders: 4,
-            percentage: 2,
-            cities: ["Lisboa", "Oporto", "Coímbra", "Braga", "Faro"]
+            orders: 10,
+            percentage: 4,
+            cities: ["Lisboa", "Faro", "Braga", "Oporto"]
+        },
+        {
+            code: "BE",
+            flag: "🇧🇪",
+            name: "Bélgica",
+            status: "Desbloqueado",
+            orders: 8,
+            percentage: 3,
+            cities: ["Bruselas", "Amberes", "Gante", "Brujas"]
         },
         {
             code: "US",
             flag: "🇺🇸",
             name: "Estados Unidos",
             status: "Transatlántico",
-            orders: 3,
+            orders: 5,
             percentage: 2,
-            cities: ["Nueva York", "Austin", "Chicago"]
+            cities: ["Dayton (OH)", "Austin", "Nueva York"]
         },
         {
-            code: "CH",
-            flag: "🇨🇭",
-            name: "Suiza",
+            code: "GB",
+            flag: "🇬🇧",
+            name: "Reino Unido",
             status: "Desbloqueado",
-            orders: 2,
-            percentage: 1,
-            cities: ["Zúrich", "Ginebra", "Basilea"]
+            orders: 4,
+            percentage: 2,
+            cities: ["Londres", "Manchester", "Edimburgo"]
         },
         {
             code: "AT",
@@ -729,34 +720,61 @@ const PASSPORT_DATA = {
             status: "Desbloqueado",
             orders: 2,
             percentage: 1,
-            cities: ["Viena", "Salzburgo"]
+            cities: ["Wels", "Viena"]
         },
         {
-            code: "PL",
-            flag: "🇵🇱",
-            name: "Polonia",
-            status: "Desbloqueado",
-            orders: 1,
-            percentage: 1,
-            cities: ["Varsovia", "Cracovia"]
-        },
-        {
-            code: "SE",
-            flag: "🇸🇪",
-            name: "Suecia",
+            code: "FI",
+            flag: "🇫🇮",
+            name: "Finlandia",
             status: "Nórdico",
-            orders: 1,
+            orders: 2,
             percentage: 1,
-            cities: ["Estocolmo", "Gotemburgo"]
+            cities: ["Helsinki"]
         },
         {
             code: "DK",
             flag: "🇩🇰",
             name: "Dinamarca",
             status: "Nórdico",
+            orders: 2,
+            percentage: 1,
+            cities: ["Copenhague"]
+        },
+        {
+            code: "AU",
+            flag: "🇦🇺",
+            name: "Australia",
+            status: "Oceanía 🦘",
             orders: 1,
             percentage: 1,
-            cities: ["Copenhague", "Aarhus"]
+            cities: ["Doncaster"]
+        },
+        {
+            code: "CA",
+            flag: "🇨🇦",
+            name: "Canadá",
+            status: "Transatlántico",
+            orders: 1,
+            percentage: 1,
+            cities: ["New Ross"]
+        },
+        {
+            code: "CH",
+            flag: "🇨🇭",
+            name: "Suiza",
+            status: "Desbloqueado",
+            orders: 1,
+            percentage: 1,
+            cities: ["Zúrich"]
+        },
+        {
+            code: "EE",
+            flag: "🇪🇪",
+            name: "Estonia",
+            status: "Báltico",
+            orders: 1,
+            percentage: 1,
+            cities: ["Tallin"]
         },
         {
             code: "RO",
@@ -768,13 +786,58 @@ const PASSPORT_DATA = {
             cities: ["Cluj-Napoca"]
         },
         {
-            code: "CA",
-            flag: "🇨🇦",
-            name: "Canadá",
-            status: "Transatlántico",
+            code: "HU",
+            flag: "🇭🇺",
+            name: "Hungría",
+            status: "Europa Central",
             orders: 1,
             percentage: 1,
-            cities: ["New Ross"]
+            cities: ["Hungría"]
+        },
+        {
+            code: "CZ",
+            flag: "🇨🇿",
+            name: "República Checa",
+            status: "Europa Central",
+            orders: 1,
+            percentage: 1,
+            cities: ["Praga"]
+        },
+        {
+            code: "GR",
+            flag: "🇬🇷",
+            name: "Grecia",
+            status: "Mediterráneo",
+            orders: 1,
+            percentage: 1,
+            cities: ["Grecia"]
+        },
+        {
+            code: "TR",
+            flag: "🇹🇷",
+            name: "Turquía",
+            status: "Euroasiático",
+            orders: 1,
+            percentage: 1,
+            cities: ["Turquía"]
+        },
+        {
+            code: "PL",
+            flag: "🇵🇱",
+            name: "Polonia",
+            status: "Desbloqueado",
+            orders: 1,
+            percentage: 1,
+            cities: ["Varsovia"]
+        },
+        {
+            code: "SE",
+            flag: "🇸🇪",
+            name: "Suecia",
+            status: "Nórdico",
+            orders: 1,
+            percentage: 1,
+            cities: ["Estocolmo"]
         }
     ],
     milestones: [
@@ -783,8 +846,24 @@ const PASSPORT_DATA = {
             badge: "Nuevo País Desbloqueado",
             badgeType: "gold",
             title: "🇨🇦 ¡Canadá (New Ross) desbloqueado con el 1er Calendario Derpy!",
-            desc: "Natasha desde New Ross (Canadá) estrena nuestro primer Calendario de Adviento de Derpy con 24 charms y convierte a Canadá en el territorio nº 16 del Pasaporte SiviseCraft.",
+            desc: "Natasha desde New Ross (Canadá) estrena nuestro primer Calendario de Adviento de Derpy con 24 charms y convierte a Canadá en el territorio nº 23 del Pasaporte SiviseCraft.",
             icon: "🍁"
+        },
+        {
+            date: "Noviembre 2026",
+            badge: "Récord de Distancia · Oceanía",
+            badgeType: "accent",
+            title: "🇦🇺 ¡Llegamos hasta Australia (Doncaster) — +17.300 km!",
+            desc: "Nuestro expositor Tiny Tan Morado cruza medio planeta hasta Doncaster (Australia). ¡3 continentes conquistados desde Madrid!",
+            icon: "🦘"
+        },
+        {
+            date: "Octubre 2026",
+            badge: "Expansión Europea",
+            badgeType: "teal",
+            title: "🇫🇮 🇪🇪 🇭🇺 🇹🇷 🇬🇷 🇨🇿 ¡6 nuevos destinos europeos y euroasiáticos!",
+            desc: "Helsinki (Finlandia), Tallin (Estonia), Hungría, República Checa, Grecia y Turquía se suman al mapa oficial de coleccionistas SiviseCraft.",
+            icon: "🌍"
         },
         {
             date: "12 Octubre 2026",
@@ -2079,10 +2158,12 @@ function replaceFlagEmojisWithImg(text) {
     const emojiMap = {
         "🇪🇸": "es", "🇩🇪": "de", "🇫🇷": "fr", "🇮🇹": "it",
         "🇬🇧": "gb", "🇳🇱": "nl", "🇧🇪": "be", "🇵🇹": "pt",
-        "🇺🇸": "us", "🇨🇦": "ca", "🇨🇭": "ch", "🇦🇹": "at",
-        "🇵🇱": "pl", "🇸🇪": "se", "🇩🇰": "dk", "🇷🇴": "ro"
+        "🇺🇸": "us", "🇨🇦": "ca", "🇦🇺": "au", "🇨🇭": "ch",
+        "🇦🇹": "at", "🇵🇱": "pl", "🇸🇪": "se", "🇩🇰": "dk",
+        "🇷🇴": "ro", "🇫🇮": "fi", "🇭🇺": "hu", "🇹🇷": "tr",
+        "🇬🇷": "gr", "🇪🇪": "ee", "🇨🇿": "cz"
     };
-    return text.replace(/🇪🇸|🇩🇪|🇫🇷|🇮🇹|🇬🇧|🇳🇱|🇧🇪|🇵🇹|🇺🇸|🇨🇦|🇨🇭|🇦🇹|🇵🇱|🇸🇪|🇩🇰|🇷🇴/g, (match) => {
+    return text.replace(/🇪🇸|🇩🇪|🇫🇷|🇮🇹|🇬🇧|🇳🇱|🇧🇪|🇵🇹|🇺🇸|🇨🇦|🇦🇺|🇨🇭|🇦🇹|🇵🇱|🇸🇪|🇩🇰|🇷🇴|🇫🇮|🇭🇺|🇹🇷|🇬🇷|🇪🇪|🇨🇿/g, (match) => {
         const code = emojiMap[match];
         return `<img src="img/flags/${code}.svg" class="inline-flag-img" alt="Bandera ${code.toUpperCase()}" loading="lazy">`;
     });
@@ -2141,7 +2222,9 @@ function renderPassportPage() {
             ES: "Spain", DE: "Germany", FR: "France", IT: "Italy", GB: "United Kingdom",
             NL: "Netherlands", BE: "Belgium", PT: "Portugal", US: "United States",
             CH: "Switzerland", AT: "Austria", PL: "Poland", SE: "Sweden",
-            DK: "Denmark", RO: "Romania", CA: "Canada"
+            DK: "Denmark", RO: "Romania", CA: "Canada", AU: "Australia",
+            FI: "Finland", HU: "Hungary", TR: "Turkey", GR: "Greece",
+            EE: "Estonia", CZ: "Czech Republic"
         };
         countriesMount.innerHTML = PASSPORT_DATA.unlockedCountries.map(c => {
             const dispName = isEn ? (countryEnNames[c.code] || c.name) : c.name;
@@ -2415,7 +2498,7 @@ function applyEnglishTranslationsIfNeeded() {
     const promoBar = document.querySelector(".top-promo-bar");
     if (promoBar) {
         if (window.location.pathname.includes("pasaporte")) {
-            promoBar.innerHTML = `🌍 <strong>PASSPORT:</strong> 16 Countries & +56 Cities<span class="promo-desktop-only"> <span class="sep">|</span> 🚚 Spain <strong>6,00 €</strong> • 🇪🇺 EU <strong>15,00 €</strong> • ✈️ Worldwide Tracked <span class="sep">|</span> 💳 Stripe / Bizum</span>`;
+            promoBar.innerHTML = `🌍 <strong>PASSPORT:</strong> 23 Countries & +78 Cities<span class="promo-desktop-only"> <span class="sep">|</span> 🚚 Spain <strong>6,00 €</strong> • 🇪🇺 EU <strong>15,00 €</strong> • ✈️ Worldwide Tracked <span class="sep">|</span> 💳 Stripe / Bizum</span>`;
         } else {
             promoBar.innerHTML = `🎁 <strong>FREE SHIPPING</strong> Spain >45€ • 🇪🇺 EU >90€<span class="promo-desktop-only"> <span class="sep">|</span> 🚚 Spain <strong>6,00 €</strong> • 🇪🇺 EU <strong>15,00 €</strong> • ✈️ Worldwide Tracked <span class="sep">|</span> 💳 Secure Stripe Checkout</span>`;
         }
