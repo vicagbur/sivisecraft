@@ -236,6 +236,29 @@ const PRODUCTS = [
         variants: []
     },
 
+    // 4B. EXPOSITOR STRANGER THINGS "PALACE ARCADE" (6 FIGURAS)
+    {
+        id: "exp_stranger_palace",
+        name: "Expositor Máquina Recreativa Stranger Things 'Palace Arcade' (6 Figuras)",
+        price: 22.00,
+        oldPrice: 25.00,
+        category: "expositores",
+        collection: "expositores",
+        featured: true,
+        badge: "Edición Palace Arcade",
+        badgeType: "gold",
+        channelInfo: "Con joysticks arcade 3D y logo STRANGER THINGS en relieve",
+        image: "img/stranger_palace_1.jpg",
+        gallery: [
+            "img/stranger_palace_1.jpg",
+            "img/stranger_palace_2.jpg",
+            "img/stranger_palace_3.jpg",
+            "img/stranger_palace_4.jpg"
+        ],
+        desc: "Espectacular expositor 3D inspirado en una máquina recreativa 'Palace Arcade' de Stranger Things para 6 figuras con peana hexagonal (4 en el nivel superior y 2 en la pantalla inferior). Incluye marquesina multicolor 'PALACE ARCADE', fondo negro con el icónico logo rojo 'STRANGER THINGS' en relieve y mini joysticks y botones arcade en la base. Muñecos no incluidos.",
+        variants: []
+    },
+
     // 5. EXPOSITOR STITCH BURGER KING
     {
         id: "exp_stitch",
@@ -2296,6 +2319,11 @@ const PRODUCTS_EN = {
         badge: "4-TIER STAND",
         desc: "4-tier display rack for McDonald's Stranger Things figures and houses, topped with the iconic 'Welcome to Hawkins' 3D sign."
     },
+    exp_stranger_palace: {
+        name: "Stranger Things 'Palace Arcade' Cabinet Display Stand (6 Figures)",
+        badge: "PALACE ARCADE EDITION",
+        desc: "Stunning 3D-printed arcade cabinet display stand inspired by Stranger Things 'Palace Arcade' for 6 hexagonal-base figures, featuring a multicolor Palace Arcade marquee, embossed red Stranger Things backdrop, and miniature arcade joysticks & buttons. Figures not included."
+    },
     exp_stitch: {
         name: "Stitch Burger King Display Stand",
         badge: "FAN FAVORITE",
@@ -2514,7 +2542,7 @@ function applyEnglishTranslationsIfNeeded() {
             const p = sv.querySelector(".section-header p");
             if (p) p.textContent = "Choose color, version (standard or LED light), or savings bundle right on each card and add it to your cart.";
             const tabs = sv.querySelectorAll(".filter-tabs .filter-btn");
-            const tabLabels = ["All (13)", "Display Stands (10)", "Christmas (1)", "Clocks (1)", "Lamps (1)"];
+            const tabLabels = ["All (14)", "Display Stands (11)", "Christmas (1)", "Clocks (1)", "Lamps (1)"];
             tabs.forEach((b, i) => { if (tabLabels[i]) b.textContent = tabLabels[i]; });
             const moreBtn = sv.querySelector("a.btn-teal");
             if (moreBtn) moreBtn.innerHTML = "Open catalog search &rarr;";
@@ -2574,7 +2602,7 @@ function applyEnglishTranslationsIfNeeded() {
         const mainH1 = document.querySelector("main h1");
         if (mainH1) mainH1.textContent = "Official SiviseCraft Catalog";
         const mainKicker = document.querySelector("main span[style*='font-mono']");
-        if (mainKicker) mainKicker.textContent = "// COMPLETE WORKSHOP CATALOG • 13 ACTIVE REFERENCES";
+        if (mainKicker) mainKicker.textContent = "// COMPLETE WORKSHOP CATALOG • 14 ACTIVE REFERENCES";
         const mainP = document.querySelector("main > p");
         if (mainP) mainP.textContent = "Filter by collection, search your favorite series, or click any product photo to open its real photo gallery and videos.";
         const searchIn = document.getElementById("search-input");
@@ -2587,7 +2615,7 @@ function applyEnglishTranslationsIfNeeded() {
             sortSel.options[2].textContent = "Price: High to Low";
         }
         const catTabs = document.querySelectorAll(".filter-tabs .filter-btn");
-        const catEn = ["All Collections (13)", "Display Stands (10)", "Christmas (1)", "Clocks (1)", "Lamps (1)"];
+        const catEn = ["All Collections (14)", "Display Stands (11)", "Christmas (1)", "Clocks (1)", "Lamps (1)"];
         catTabs.forEach((b, i) => { if (catEn[i]) b.textContent = catEn[i]; });
     }
 

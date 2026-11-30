@@ -39,6 +39,7 @@ const AUTHORITATIVE_CATALOG = {
     exp_dragon_ball: { name: "Expositor Dragon Ball Burger King con Luz LED", baseCents: 1600 },
     exp_mandalorian: { name: "Expositor The Mandalorian & Grogu (Star Wars)", baseCents: 2000 },
     exp_stranger_things: { name: "Expositor Stranger Things 'Welcome to Hawkins' McDonald's", baseCents: 2250 },
+    exp_stranger_palace: { name: "Expositor Máquina Recreativa Stranger Things 'Palace Arcade' (6 Figuras)", baseCents: 2200 },
     exp_stitch: { name: "Expositor Stitch Burger King", baseCents: 1500 },
     adviento_derpy: {
         name: "Calendario de Adviento / Joyero Derpy (K-Pop Demon Hunters)",
