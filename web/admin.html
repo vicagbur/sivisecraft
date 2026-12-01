@@ -181,9 +181,45 @@
             flex-wrap: wrap;
             gap: 10px;
         }
+        /* Unificación visual Mondrian de alto contraste (Sivise Holding) */
+        :root {
+            --bg: #fcfbf9 !important;
+            --surface: #ffffff !important;
+            --surface-2: #f5f3ee !important;
+            --border: #0c0d0f !important;
+            --text: #0c0d0f !important;
+            --muted: #4b5563 !important;
+            --accent-pink: #1655d4 !important;
+            --accent-teal: #0f766e !important;
+            --accent-gold: #b45309 !important;
+        }
+        body { background: #fcfbf9 !important; color: #0c0d0f !important; }
+        header { background: #ffffff !important; border-bottom: 2px solid #0c0d0f !important; backdrop-filter: none !important; }
+        .kpi-card, .panel, .card, .login-card, .table-card { background: #ffffff !important; border: 2px solid #0c0d0f !important; border-radius: 0 !important; box-shadow: 4px 4px 0 #0c0d0f !important; color: #0c0d0f !important; }
+        .kpi-val, h1, h2, h3, strong, td, th { color: #0c0d0f !important; }
+        input, select { background: #ffffff !important; color: #0c0d0f !important; border: 2px solid #0c0d0f !important; }
+        .btn { background: #ffffff !important; color: #0c0d0f !important; border: 2px solid #0c0d0f !important; border-radius: 0 !important; }
+        .btn-primary { background: #1655d4 !important; color: #ffffff !important; border: 2px solid #0c0d0f !important; }
+        .badge { background: #f5f3ee !important; color: #0c0d0f !important; border: 1.5px solid #0c0d0f !important; border-radius: 0 !important; }
+        .mondrian-bar { display: flex; height: 9px; width: 100%; border-bottom: 2px solid #0c0d0f; }
+        .mb-r { width: 22%; background: #e73a3c; border-right: 2px solid #0c0d0f; }
+        .mb-y { width: 14%; background: #f1bf24; border-right: 2px solid #0c0d0f; }
+        .mb-w { flex: 1; background: #fcfbf9; border-right: 2px solid #0c0d0f; }
+        .mb-b { width: 24%; background: #1655d4; }
+        .holding-nav { background: #f5f3ee; border-bottom: 2px solid #0c0d0f; padding: 8px 18px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.82rem; font-weight: 700; color: #0c0d0f; }
+        .holding-nav a { color: #0c0d0f; text-decoration: none; padding: 4px 10px; border: 1.5px solid #0c0d0f; background: #fff; }
+        .holding-nav a.active { background: #0c0d0f; color: #fff; }
     </style>
 </head>
 <body>
+<div class="mondrian-bar"><div class="mb-r"></div><div class="mb-y"></div><div class="mb-w"></div><div class="mb-b"></div></div>
+<nav class="holding-nav">
+    <span>Paneles del Holding:</span>
+    <a href="https://vadvent.fly.dev/admin">🎄 vAdvent</a>
+    <a href="https://www.sivisecraft.es/admin" class="active">🛠️ SiviseCraft</a>
+    <a href="https://www.espaciosintra.es/admin/">🎉 Espacio Sintra</a>
+    <a href="https://www.sivisestudio.es/admin/">🎨 Sivise Studio</a>
+</nav>
 
     <header>
         <div class="container nav-row">
@@ -237,7 +273,7 @@
                 <div class="kpi-card">
                     <div class="kpi-label">Tiempo Medio Activo</div>
                     <div class="kpi-val" id="kpi-avg-duration" style="color:var(--accent-teal);">0s</div>
-                    <div class="kpi-sub">Medido con visibilitychange</div>
+                    <div class="kpi-sub">Tiempo real de lectura en la tienda</div>
                 </div>
                 <div class="kpi-card">
                     <div class="kpi-label">Tasa de Retención</div>
