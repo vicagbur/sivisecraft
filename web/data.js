@@ -1341,6 +1341,7 @@ function closeDetailModal() {
 
 // Actualizar UI del Carrito Lateral + Envío Automático por País
 function updateCartUI() {
+    const isEn = typeof getCurrentLang === "function" && getCurrentLang() === "en";
     const cart = getCart();
     const badge = document.getElementById("cart-badge");
     const itemsContainer = document.getElementById("cart-items");
@@ -1356,7 +1357,9 @@ function updateCartUI() {
     const autoHint = document.getElementById("cart-shipping-auto-hint");
     if (autoHint) {
         const cleanLabel = currentTier.label.replace(/\s*\([^)]*€[^)]*\)/g, "");
-        autoHint.textContent = `${cleanLabel} • ${currentTier.freeThreshold ? `Gratis >${currentTier.freeThreshold}€` : formatPrice(currentTier.baseCost)}`;
+        autoHint.textContent = isEn
+            ? `${currentCountry.nameEn} • ${currentTier.freeThreshold ? `Free >${currentTier.freeThreshold}€` : formatPrice(currentTier.baseCost)}`
+            : `${cleanLabel} • ${currentTier.freeThreshold ? `Gratis >${currentTier.freeThreshold}€` : formatPrice(currentTier.baseCost)}`;
     }
 
     const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
@@ -1377,16 +1380,22 @@ function updateCartUI() {
         const tier = SHIPPING_TIERS[currentTierId] || SHIPPING_TIERS.espana;
         if (tier.freeThreshold) {
             if (subtotal >= tier.freeThreshold) {
-                freeBannerText.innerHTML = `🎉 ¡Enhorabuena! Tienes <strong>ENVÍO GRATIS</strong> en tu pedido (> ${formatPrice(tier.freeThreshold)})`;
+                freeBannerText.innerHTML = isEn
+                    ? `🎉 Congrats! You unlocked <strong>FREE SHIPPING</strong> (> ${formatPrice(tier.freeThreshold)})`
+                    : `🎉 ¡Enhorabuena! Tienes <strong>ENVÍO GRATIS</strong> en tu pedido (> ${formatPrice(tier.freeThreshold)})`;
                 freeBannerFill.style.width = "100%";
             } else {
                 const missing = Math.max(0, tier.freeThreshold - subtotal);
                 const pct = Math.min(100, Math.round((subtotal / tier.freeThreshold) * 100));
-                freeBannerText.innerHTML = `🎁 Te faltan <strong>${formatPrice(missing)}</strong> para conseguir <strong>ENVÍO GRATIS</strong> (pedidos > ${formatPrice(tier.freeThreshold)})`;
+                freeBannerText.innerHTML = isEn
+                    ? `🎁 Add <strong>${formatPrice(missing)}</strong> more for <strong>FREE SHIPPING</strong> (orders > ${formatPrice(tier.freeThreshold)})`
+                    : `🎁 Te faltan <strong>${formatPrice(missing)}</strong> para conseguir <strong>ENVÍO GRATIS</strong> (pedidos > ${formatPrice(tier.freeThreshold)})`;
                 freeBannerFill.style.width = `${pct}%`;
             }
         } else {
-            freeBannerText.innerHTML = `✈️ <strong>Envío Internacional con Seguimiento:</strong> Tarifa fija ${formatPrice(tier.baseCost)}`;
+            freeBannerText.innerHTML = isEn
+                ? `✈️ <strong>Tracked Worldwide Shipping:</strong> Flat rate ${formatPrice(tier.baseCost)}`
+                : `✈️ <strong>Envío Internacional con Seguimiento:</strong> Tarifa fija ${formatPrice(tier.baseCost)}`;
             freeBannerFill.style.width = "100%";
         }
     }
@@ -1395,7 +1404,10 @@ function updateCartUI() {
         itemsContainer.innerHTML = `
             <div class="cart-empty-state">
                 <div style="font-size:2.2rem;">🛒</div>
-                <p>Tu cesta está vacía.<br><span style="font-size:0.8rem;">Añade expositores o piezas personalizadas del catálogo.</span></p>
+                <p>${isEn
+                    ? `Your cart is empty.<br><span style="font-size:0.8rem;">Add display stands or custom 3D pieces from the catalog.</span>`
+                    : `Tu cesta está vacía.<br><span style="font-size:0.8rem;">Añade expositores o piezas personalizadas del catálogo.</span>`
+                }</p>
             </div>
         `;
         document.getElementById("cart-subtotal").textContent = "0,00 €";
@@ -1407,16 +1419,24 @@ function updateCartUI() {
     itemsContainer.innerHTML = "";
     cart.forEach(item => {
         const lineTotal = item.price * item.qty;
+        const catalogProd = PRODUCTS.find(p => p.id === item.id);
+        const displayName = (isEn && catalogProd && typeof getLocalizedProduct === "function")
+            ? getLocalizedProduct(catalogProd).name
+            : item.name;
+        const displayMeta = (isEn && item.meta && typeof translateVariantLabel === "function")
+            ? item.meta.split(" • ").map(seg => translateVariantLabel(seg)).join(" • ")
+            : item.meta;
+
         const div = document.createElement("div");
         div.className = "cart-item";
         div.innerHTML = `
             <div class="cart-item-img">
-                <img src="${item.image}" alt="${item.name}">
+                <img src="${item.image}" alt="${displayName}">
             </div>
             <div class="cart-item-details">
                 <div>
-                    <div class="cart-item-title">${item.name}</div>
-                    ${item.meta ? `<div class="cart-item-meta">${item.meta}</div>` : ""}
+                    <div class="cart-item-title">${displayName}</div>
+                    ${displayMeta ? `<div class="cart-item-meta">${displayMeta}</div>` : ""}
                     <div class="cart-item-price">${formatPrice(lineTotal)}</div>
                 </div>
                 <div class="cart-item-actions">
@@ -1425,7 +1445,7 @@ function updateCartUI() {
                         <span class="qty-val">${item.qty}</span>
                         <button class="qty-btn" onclick="changeCartQty('${item.cartId.replace(/'/g, "\\'")}', 1)">+</button>
                     </div>
-                    <button class="remove-item-btn" onclick="removeCartItem('${item.cartId.replace(/'/g, "\\'")}')">Eliminar</button>
+                    <button class="remove-item-btn" onclick="removeCartItem('${item.cartId.replace(/'/g, "\\'")}')">${isEn ? "Remove" : "Eliminar"}</button>
                 </div>
             </div>
         `;
@@ -1433,7 +1453,7 @@ function updateCartUI() {
     });
 
     document.getElementById("cart-subtotal").textContent = formatPrice(subtotal);
-    document.getElementById("cart-shipping").textContent = shipping === 0 ? "GRATIS (0,00 €)" : formatPrice(shipping);
+    document.getElementById("cart-shipping").textContent = shipping === 0 ? (isEn ? "FREE (0,00 €)" : "GRATIS (0,00 €)") : formatPrice(shipping);
     document.getElementById("cart-total").textContent = formatPrice(total);
 }
 

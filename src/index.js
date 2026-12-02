@@ -201,6 +201,13 @@ export default {
             return handleAdminOrderStatus(request, env, url, corsOrigin);
         }
 
+        // Probar canales de notificación (ntfy + Resend) desde /admin
+        if (url.pathname === "/api/admin/test-notifications") {
+            if (request.method === "OPTIONS") return handleOptions(corsOrigin);
+            if (request.method !== "POST") return methodNotAllowed(corsOrigin);
+            return handleAdminTestNotifications(request, env, url, corsOrigin);
+        }
+
         // Registro de pedidos directos (Bizum) + Notificaciones automáticas
         if (url.pathname === "/api/orders") {
             if (request.method === "OPTIONS") return handleOptions(corsOrigin);
@@ -947,6 +954,9 @@ async function handleAdminStats(request, env, url, corsOrigin) {
                 const ordersRes = await env.DB.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 25").all();
                 recentOrders = (ordersRes?.results || []).map(o => ({
                     ...o,
+                    total: Number(((o.total_cents || 0) / 100).toFixed(2)),
+                    subtotal: Number(((o.subtotal_cents || 0) / 100).toFixed(2)),
+                    shipping: Number(((o.shipping_cents || 0) / 100).toFixed(2)),
                     items: (() => { try { return JSON.parse(o.items_json || "[]"); } catch { return []; } })()
                 }));
             } catch (_e) {}
@@ -1136,27 +1146,38 @@ async function sendResendEmail(env, { to, subject, html, replyTo }) {
     if (!resp.ok) {
         const txt = await resp.text().catch(() => "");
         console.error("Resend API error:", resp.status, txt);
-        return { ok: false, status: resp.status };
+        return { ok: false, status: resp.status, error: txt.slice(0, 300) };
     }
-    return { ok: true };
+    return { ok: true, status: resp.status };
 }
 
-async function sendNtfyAlert(env, { title, message, priority = "high", tags = "shopping_cart", clickUrl }) {
+async function sendNtfyAlert(env, { title, message, priority = 4, tags = "shopping_cart", clickUrl }) {
     if (!env.NTFY_TOPIC) return { ok: false, skipped: "no_ntfy_topic" };
     const base = (env.NTFY_BASE_URL || "https://ntfy.sh").replace(/\/+$/, "");
-    const headers = {
-        "Title": title || "Nuevo Pedido SiviseCraft",
-        "Priority": priority,
-        "Tags": tags
-    };
-    if (clickUrl) headers["Click"] = clickUrl;
+    const tagList = Array.isArray(tags) ? tags : String(tags || "shopping_cart").split(",").map(s => s.trim()).filter(Boolean);
+    const numPriority = typeof priority === "number" ? priority : (priority === "high" ? 4 : 3);
 
-    const resp = await fetch(`${base}/${encodeURIComponent(env.NTFY_TOPIC)}`, {
+    // Usar JSON POST a la raíz de ntfy.sh para soportar UTF-8 completo (emojis, tildes y €) sin errores ByteString en Workers
+    const bodyObj = {
+        topic: String(env.NTFY_TOPIC).trim(),
+        title: title || "Nuevo Pedido SiviseCraft",
+        message: message || "",
+        priority: numPriority,
+        tags: tagList
+    };
+    if (clickUrl) bodyObj.click = clickUrl;
+
+    const resp = await fetch(base, {
         method: "POST",
-        headers,
-        body: message
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(bodyObj)
     });
-    return { ok: resp.ok, status: resp.status };
+    if (!resp.ok) {
+        const txt = await resp.text().catch(() => "");
+        console.error("ntfy error:", resp.status, txt);
+        return { ok: false, status: resp.status, error: txt.slice(0, 200) };
+    }
+    return { ok: true, status: resp.status };
 }
 
 async function sendTelegramAlert(env, htmlText) {
@@ -1461,4 +1482,33 @@ async function handleAdminOrderStatus(request, env, url, corsOrigin) {
     } catch (err) {
         return new Response(JSON.stringify({ ok: false, error: err.message }), { status: 500, headers: jsonHeaders });
     }
+}
+
+async function handleAdminTestNotifications(request, env, url, corsOrigin) {
+    const jsonHeaders = {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        ...getSecurityHeaders(corsOrigin)
+    };
+    const adminKey = env.ADMIN_KEY || "sivise2026";
+    const providedKey = request.headers.get("X-Admin-Key") || url.searchParams.get("key");
+    if (!providedKey || providedKey !== adminKey) {
+        return new Response(JSON.stringify({ ok: false, error: "UNAUTHORIZED" }), { status: 401, headers: jsonHeaders });
+    }
+
+    const [ntfyRes, resendRes] = await Promise.all([
+        sendNtfyAlert(env, {
+            title: "🔔 Prueba SiviseCraft (OK · 22,00 €)",
+            message: "¡Notificación push UTF-8 conectada correctamente en Cloudflare Workers!",
+            tags: "white_check_mark,tada",
+            clickUrl: "https://www.sivisecraft.es/admin"
+        }),
+        env.OWNER_EMAIL ? sendResendEmail(env, {
+            to: env.OWNER_EMAIL,
+            subject: "✅ Prueba de Correo Automático — SiviseCraft",
+            html: "<p>¡Hola Víctor! Si ves este correo, <strong>Resend</strong> está enviando correctamente desde tu Cloudflare Worker de SiviseCraft.</p>"
+        }) : Promise.resolve({ ok: false, skipped: "no_owner_email" })
+    ]);
+
+    return new Response(JSON.stringify({ ok: true, ntfy: ntfyRes, resend: resendRes }), { status: 200, headers: jsonHeaders });
 }
