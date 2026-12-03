@@ -2159,7 +2159,7 @@ function injectSharedStoreModals() {
                             Confirmar Pedido
                         </button>
                         <p style="font-size:0.74rem; color:var(--text-secondary); margin-top:10px; line-height:1.45; text-align:center;">
-                            <strong>Privacidad (RGPD):</strong> Responsable: Víctor Aguado (SiviseCraft, Madrid). Usamos tus datos únicamente para fabricar, enviar y facturar tu pedido (Art. 6.1.b y 6.1.c RGPD). No usamos cookies publicitarias. Derechos en <a href="mailto:info@sivisestudio.es" style="color:inherit; text-decoration:underline;">info@sivisestudio.es</a>.
+                            <strong>Privacidad (RGPD):</strong> Responsable: Víctor Aguado (SiviseCraft, Madrid). Usamos tus datos únicamente para fabricar, enviar y facturar tu pedido (Art. 6.1.b y 6.1.c RGPD). No usamos cookies publicitarias. Derechos en <a href="mailto:hola@sivisecraft.es" style="color:inherit; text-decoration:underline;">hola@sivisecraft.es</a>.
                         </p>
                     </form>
                 </div>
