@@ -11,3 +11,6 @@ fotos/
 .DS_Store
 Thumbs.db
 tools/
+secret.md
+.env
+.dev.vars

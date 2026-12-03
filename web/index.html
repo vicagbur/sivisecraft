@@ -404,9 +404,30 @@
                 <a href="#resenas" style="color: var(--text-secondary); text-decoration: none; font-size: 0.85rem; font-weight: 600;">Reseñas Reales (4.9★)</a>
                 <a href="#envios" style="color: var(--text-secondary); text-decoration: none; font-size: 0.85rem; font-weight: 600;">Envíos y Taller</a>
                 <a href="https://www.etsy.com/es/shop/SiviseCraft" target="_blank" rel="noopener" style="color: var(--text-secondary); text-decoration: none; font-size: 0.85rem; font-weight: 600;">Etsy Oficial</a>
+                <a href="#aviso-legal" onclick="event.preventDefault(); document.getElementById('legal-dialog').showModal();" style="color: var(--text-primary); text-decoration: underline; font-size: 0.85rem; font-weight: 700;">Aviso Legal y Privacidad</a>
             </div>
         </div>
+        <div class="container" style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border); display:flex; gap:14px; flex-wrap:wrap; font-size:0.78rem; color:var(--text-secondary);">
+            <span>Guías y expositores 3D:</span>
+            <a href="expositor-tiny-tan-mcdonalds.html" style="color:inherit;">Expositor Tiny Tan McDonald's</a> ·
+            <a href="expositor-dragon-ball-burger-king.html" style="color:inherit;">Expositor Dragon Ball Burger King</a> ·
+            <a href="expositor-stranger-things-mcdonalds.html" style="color:inherit;">Expositor Stranger Things McDonald's</a> ·
+            <a href="lampara-meninas-3d.html" style="color:inherit;">Lámpara Las Meninas 3D</a>
+        </div>
     </footer>
+
+    <!-- Modal nativo Aviso Legal y Privacidad (LSSI-CE / RGPD) -->
+    <dialog id="legal-dialog" style="max-width:620px; width:92%; border:2px solid #0c0d0f; padding:24px; background:#fff; color:#0c0d0f; font-family:inherit; margin:auto; border-radius:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0c0d0f; padding-bottom:10px; margin-bottom:14px;">
+            <h2 style="margin:0; font-size:1.1rem;">Aviso Legal, Privacidad y Envíos · SiviseCraft</h2>
+            <button type="button" onclick="document.getElementById('legal-dialog').close()" aria-label="Cerrar" style="background:#0c0d0f; color:#fff; border:none; padding:4px 10px; cursor:pointer; font-weight:700;">&times;</button>
+        </div>
+        <div style="font-size:0.86rem; line-height:1.55; max-height:68vh; overflow-y:auto;">
+            <p><strong>1. Titular (LSSI-CE):</strong> <code>www.sivisecraft.es</code> pertenece a <strong>Víctor Aguado</strong> (SiviseCraft / Sivise Studio, Madrid, España). Contacto: <a href="mailto:info@sivisestudio.es">info@sivisestudio.es</a> · WhatsApp: 681 01 59 83.</p>
+            <p style="margin-top:10px;"><strong>2. Protección de Datos (RGPD / LOPDGDD):</strong> Los datos de pedido (nombre, dirección de envío, teléfono y email) se tratan exclusivamente para fabricar, enviar y facturar tu compra (Art. 6.1.b y 6.1.c RGPD). Los pagos con tarjeta se procesan de forma segura en <strong>Stripe</strong> sin que SiviseCraft almacene datos de tarjeta. Conservamos la documentación fiscal durante 6 años según el Código de Comercio. Derechos en <a href="mailto:info@sivisestudio.es">info@sivisestudio.es</a> o ante la AEPD (<code>www.aepd.es</code>).</p>
+            <p style="margin-top:10px;"><strong>3. Cookies:</strong> Esta tienda utiliza medición técnica agregada <strong>100 % libre de cookies</strong> y sin publicidad de terceros.</p>
+        </div>
+    </dialog>
 
     <!-- Contenedor donde data.js inyecta el Carrito Lateral, Modal de Detalle, Seguimiento y Checkout -->
     <div id="shared-modals-mount"></div>
