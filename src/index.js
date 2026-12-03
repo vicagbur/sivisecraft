@@ -898,9 +898,9 @@ async function handleAdminStats(request, env, url, corsOrigin) {
         ...getSecurityHeaders(corsOrigin)
     };
 
-    const adminKey = env.ADMIN_KEY || "sivise2026";
+    const adminKey = (env.ADMIN_KEY || "").trim();
     const providedKey = request.headers.get("X-Admin-Key") || url.searchParams.get("key");
-    if (!providedKey || providedKey !== adminKey) {
+    if (!adminKey || !providedKey || providedKey !== adminKey) {
         return new Response(JSON.stringify({ ok: false, error: "UNAUTHORIZED" }), { status: 401, headers: jsonHeaders });
     }
 
@@ -1461,9 +1461,9 @@ async function handleAdminOrderStatus(request, env, url, corsOrigin) {
         "X-Robots-Tag": "noindex, nofollow",
         ...getSecurityHeaders(corsOrigin)
     };
-    const adminKey = env.ADMIN_KEY || "sivise2026";
+    const adminKey = (env.ADMIN_KEY || "").trim();
     const providedKey = request.headers.get("X-Admin-Key") || url.searchParams.get("key");
-    if (!providedKey || providedKey !== adminKey) {
+    if (!adminKey || !providedKey || providedKey !== adminKey) {
         return new Response(JSON.stringify({ ok: false, error: "UNAUTHORIZED" }), { status: 401, headers: jsonHeaders });
     }
 
@@ -1490,9 +1490,9 @@ async function handleAdminTestNotifications(request, env, url, corsOrigin) {
         "Cache-Control": "no-store",
         ...getSecurityHeaders(corsOrigin)
     };
-    const adminKey = env.ADMIN_KEY || "sivise2026";
+    const adminKey = (env.ADMIN_KEY || "").trim();
     const providedKey = request.headers.get("X-Admin-Key") || url.searchParams.get("key");
-    if (!providedKey || providedKey !== adminKey) {
+    if (!adminKey || !providedKey || providedKey !== adminKey) {
         return new Response(JSON.stringify({ ok: false, error: "UNAUTHORIZED" }), { status: 401, headers: jsonHeaders });
     }
 
