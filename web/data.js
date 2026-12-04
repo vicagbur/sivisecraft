@@ -1621,7 +1621,7 @@ async function submitDirectOrder(e) {
     const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
     const shipping = calculateShippingCost(subtotal, tierId);
     const total = subtotal + shipping;
-    const orderId = "SC-" + Math.floor(10000 + Math.random() * 90000);
+    let orderId = "SC-" + Math.floor(100000 + Math.random() * 900000);
 
     lastCompletedOrder = {
         orderId,
@@ -1679,6 +1679,11 @@ async function submitDirectOrder(e) {
             if (resp.ok) {
                 const data = await resp.json();
                 if (data && data.url) {
+                    if (data.orderId && data.orderId !== orderId) {
+                        orderId = data.orderId;
+                        lastCompletedOrder.orderId = data.orderId;
+                        saveCompletedOrder(lastCompletedOrder);
+                    }
                     saveCart([]);
                     window.location.href = data.url;
                     return;
@@ -1695,7 +1700,7 @@ async function submitDirectOrder(e) {
     // Registrar pedido Bizum en Cloudflare D1 + disparar correos y alertas push automáticas
     if (activePaymentMethod === "bizum" && window.location.protocol.startsWith("http")) {
         try {
-            await fetch("/api/orders", {
+            const resp = await fetch("/api/orders", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -1707,6 +1712,14 @@ async function submitDirectOrder(e) {
                     items: cart
                 })
             });
+            if (resp.ok) {
+                const data = await resp.json();
+                if (data && data.orderId && data.orderId !== orderId) {
+                    orderId = data.orderId;
+                    lastCompletedOrder.orderId = data.orderId;
+                    saveCompletedOrder(lastCompletedOrder);
+                }
+            }
         } catch (_err) {
             // Si está en local sin Worker continúa sin bloquear
         }

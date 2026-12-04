@@ -332,7 +332,7 @@ async function handleCheckout(request, env, ctx, corsOrigin) {
 
         const verifiedShipping = resolveShippingCents(shippingTierLabel, subtotalCents, shippingTierId, countryCode || customer?.countryCode);
         const safeBaseUrl = resolveSafeBaseUrl(request);
-        const safeOrderId = String(orderId || "SC-WEB").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "SC-WEB";
+        const safeOrderId = await ensureUniqueOrderId(env, orderId);
 
         // Construir parámetros form-urlencoded para la API oficial de Stripe Checkout Sessions
         // Al omitir payment_method_types[], Stripe activa Dynamic Payment Methods (Tarjeta, Apple Pay, Google Pay, Bizum si está habilitado en Dashboard)
@@ -441,7 +441,7 @@ async function handleCheckout(request, env, ctx, corsOrigin) {
         }
 
         return new Response(
-            JSON.stringify({ url: sessionData.url, sessionId: sessionData.id }),
+            JSON.stringify({ url: sessionData.url, sessionId: sessionData.id, orderId: safeOrderId }),
             { status: 200, headers: jsonHeaders }
         );
     } catch (_err) {
@@ -1089,6 +1089,30 @@ function formatEurFromCents(cents) {
     return (Number(cents || 0) / 100).toFixed(2).replace(".", ",") + " €";
 }
 
+function generateRandom6DigitOrderId(prefix = "SC") {
+    const arr = new Uint32Array(1);
+    crypto.getRandomValues(arr);
+    const num = 100000 + (arr[0] % 900000);
+    return `${prefix}-${num}`;
+}
+
+async function ensureUniqueOrderId(env, requestedId) {
+    const cleaned = String(requestedId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32);
+    let candidate = /^SC-\d{6,}$/.test(cleaned) ? cleaned : generateRandom6DigitOrderId("SC");
+
+    if (!env.DB) return candidate;
+
+    await ensureTables(env.DB);
+    for (let attempt = 0; attempt < 10; attempt++) {
+        const existing = await env.DB.prepare("SELECT 1 FROM orders WHERE order_id = ? LIMIT 1")
+            .bind(candidate)
+            .first();
+        if (!existing) return candidate;
+        candidate = generateRandom6DigitOrderId("SC");
+    }
+    return `SC-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 90)}`;
+}
+
 async function persistOrderRecord(env, order) {
     if (!env.DB) return false;
     await ensureTables(env.DB);
@@ -1357,7 +1381,7 @@ async function handleCreateOrder(request, env, ctx, corsOrigin) {
         }
 
         const verifiedShipping = resolveShippingCents(shippingTierLabel, subtotalCents, shippingTierId, countryCode || customer?.countryCode);
-        const safeOrderId = String(orderId || ("SC-" + Math.floor(10000 + Math.random() * 90000))).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32);
+        const safeOrderId = await ensureUniqueOrderId(env, orderId);
         const now = new Date().toISOString();
 
         const orderRecord = {
