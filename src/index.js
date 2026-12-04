@@ -945,7 +945,7 @@ async function handleAdminStats(request, env, url, corsOrigin) {
                 env.DB.prepare("SELECT COUNT(*) as c FROM analytics_events WHERE event_name = 'view_product'").first(),
                 env.DB.prepare("SELECT COUNT(*) as c FROM analytics_events WHERE event_name = 'add_to_cart'").first(),
                 env.DB.prepare("SELECT COUNT(*) as c FROM analytics_events WHERE event_name = 'open_checkout'").first(),
-                env.DB.prepare("SELECT COUNT(*) as c FROM analytics_events WHERE event_name = 'order_submitted'").first(),
+                env.DB.prepare("SELECT COUNT(*) as c FROM orders WHERE status != 'CANCELADO'").first(),
                 env.DB.prepare("SELECT event_target as name, COUNT(*) as count FROM analytics_events WHERE event_name IN ('view_product', 'add_to_cart') AND event_target != '' GROUP BY event_target ORDER BY count DESC LIMIT 6").all()
             ]);
 
