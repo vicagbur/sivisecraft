@@ -722,6 +722,30 @@ async function handleEvents(request, env, corsOrigin) {
     }
 }
 
+function buildDailySeries(trafficRows, convRows, numDays = 30) {
+    const tMap = {};
+    (trafficRows || []).forEach(r => {
+        if (r && r.day) tMap[r.day] = { pv: Number(r.pv || 0), uv: Number(r.uv || 0) };
+    });
+    const cMap = {};
+    (convRows || []).forEach(r => {
+        if (r && r.day) cMap[r.day] = Number(r.c || 0);
+    });
+    const out = [];
+    const now = new Date();
+    for (let i = numDays - 1; i >= 0; i--) {
+        const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i));
+        const key = d.toISOString().slice(0, 10);
+        out.push({
+            day: key,
+            pv: tMap[key]?.pv || 0,
+            uv: tMap[key]?.uv || 0,
+            conversions: cMap[key] || 0
+        });
+    }
+    return out;
+}
+
 async function handleEspacioSintraAdminStats(env, jsonHeaders) {
     if (!env.DB) {
         return new Response(JSON.stringify({
@@ -756,7 +780,9 @@ async function handleEspacioSintraAdminStats(env, jsonHeaders) {
         waClicksRow,
         waTodayRow,
         phoneClicksRow,
-        waBySourceRows
+        waBySourceRows,
+        dailyTrafficRows,
+        dailyConvRows
     ] = await Promise.all([
         env.DB.prepare("SELECT COUNT(*) as c FROM espaciosintra_telemetry").first(),
         env.DB.prepare("SELECT COUNT(DISTINCT visitor_hash) as c FROM espaciosintra_telemetry").first(),
@@ -775,7 +801,9 @@ async function handleEspacioSintraAdminStats(env, jsonHeaders) {
         env.DB.prepare("SELECT COUNT(*) as c FROM espaciosintra_events WHERE event_name = 'click_whatsapp'").first(),
         env.DB.prepare("SELECT COUNT(*) as c FROM espaciosintra_events WHERE event_name = 'click_whatsapp' AND created_at >= date('now')").first(),
         env.DB.prepare("SELECT COUNT(*) as c FROM espaciosintra_events WHERE event_name = 'click_phone'").first(),
-        env.DB.prepare("SELECT event_target as source, COUNT(*) as count FROM espaciosintra_events WHERE event_name = 'click_whatsapp' AND event_target != '' GROUP BY event_target ORDER BY count DESC LIMIT 10").all()
+        env.DB.prepare("SELECT event_target as source, COUNT(*) as count FROM espaciosintra_events WHERE event_name = 'click_whatsapp' AND event_target != '' GROUP BY event_target ORDER BY count DESC LIMIT 10").all(),
+        env.DB.prepare("SELECT substr(created_at, 1, 10) as day, COUNT(*) as pv, COUNT(DISTINCT visitor_hash) as uv FROM espaciosintra_telemetry WHERE created_at >= date('now', '-30 days') GROUP BY day ORDER BY day ASC").all(),
+        env.DB.prepare("SELECT substr(created_at, 1, 10) as day, COUNT(*) as c FROM espaciosintra_events WHERE event_name IN ('click_whatsapp', 'click_phone') AND created_at >= date('now', '-30 days') GROUP BY day ORDER BY day ASC").all()
     ]);
 
     const totalVisitors = uniqVisRow?.c || 0;
@@ -809,6 +837,7 @@ async function handleEspacioSintraAdminStats(env, jsonHeaders) {
             by_source: bySource,
             top_pages: topPagesRows?.results || [],
             whatsapp_by_source: waBySourceRows?.results || [],
+            daily: buildDailySeries(dailyTrafficRows?.results, dailyConvRows?.results, 30),
             funnel: {
                 landing_views: landingViewsRow?.c || 0,
                 tarifas_views: tarifasViewsRow?.c || 0,
@@ -840,7 +869,8 @@ async function handleSiviseStudioAdminStats(env, jsonHeaders) {
     const [
         totalPvRow, uniqVisRow, todayPvRow, todayUniqRow, returningRow, avgDurRow,
         byDeviceRows, bySourceRows, topPagesRows,
-        landingViewsRow, blogViewsRow, projectOpensRow, contactSubmitsRow
+        landingViewsRow, blogViewsRow, projectOpensRow, contactSubmitsRow,
+        dailyTrafficRows, dailyConvRows
     ] = await Promise.all([
         env.DB.prepare("SELECT COUNT(*) as c FROM sivisestudio_telemetry").first(),
         env.DB.prepare("SELECT COUNT(DISTINCT visitor_hash) as c FROM sivisestudio_telemetry").first(),
@@ -854,7 +884,9 @@ async function handleSiviseStudioAdminStats(env, jsonHeaders) {
         env.DB.prepare("SELECT COUNT(*) as c FROM sivisestudio_telemetry WHERE path = '/' OR path = '/index.html'").first(),
         env.DB.prepare("SELECT COUNT(*) as c FROM sivisestudio_telemetry WHERE path LIKE '%blog%'").first(),
         env.DB.prepare("SELECT COUNT(*) as c FROM sivisestudio_events WHERE event_name = 'open_project'").first(),
-        env.DB.prepare("SELECT COUNT(*) as c FROM sivisestudio_events WHERE event_name = 'contact_submit'").first()
+        env.DB.prepare("SELECT COUNT(*) as c FROM sivisestudio_events WHERE event_name = 'contact_submit'").first(),
+        env.DB.prepare("SELECT substr(created_at, 1, 10) as day, COUNT(*) as pv, COUNT(DISTINCT visitor_hash) as uv FROM sivisestudio_telemetry WHERE created_at >= date('now', '-30 days') GROUP BY day ORDER BY day ASC").all(),
+        env.DB.prepare("SELECT substr(created_at, 1, 10) as day, COUNT(*) as c FROM sivisestudio_events WHERE event_name = 'contact_submit' AND created_at >= date('now', '-30 days') GROUP BY day ORDER BY day ASC").all()
     ]);
 
     const totalVisitors = uniqVisRow?.c || 0;
@@ -880,6 +912,7 @@ async function handleSiviseStudioAdminStats(env, jsonHeaders) {
             by_device: byDevice,
             by_source: bySource,
             top_pages: topPagesRows?.results || [],
+            daily: buildDailySeries(dailyTrafficRows?.results, dailyConvRows?.results, 30),
             funnel: {
                 landing_views: landingViewsRow?.c || 0,
                 blog_views: blogViewsRow?.c || 0,
@@ -930,7 +963,9 @@ async function handleAdminStats(request, env, url, corsOrigin) {
                 cartAddRow,
                 checkoutOpenRow,
                 ordersRow,
-                topProductsRows
+                topProductsRows,
+                dailyTrafficRows,
+                dailyOrdersRows
             ] = await Promise.all([
                 env.DB.prepare("SELECT COUNT(*) as c FROM web_telemetry").first(),
                 env.DB.prepare("SELECT COUNT(DISTINCT visitor_hash) as c FROM web_telemetry").first(),
@@ -946,7 +981,9 @@ async function handleAdminStats(request, env, url, corsOrigin) {
                 env.DB.prepare("SELECT COUNT(*) as c FROM analytics_events WHERE event_name = 'add_to_cart'").first(),
                 env.DB.prepare("SELECT COUNT(*) as c FROM analytics_events WHERE event_name = 'open_checkout'").first(),
                 env.DB.prepare("SELECT COUNT(*) as c FROM orders WHERE status != 'CANCELADO'").first(),
-                env.DB.prepare("SELECT event_target as name, COUNT(*) as count FROM analytics_events WHERE event_name IN ('view_product', 'add_to_cart') AND event_target != '' GROUP BY event_target ORDER BY count DESC LIMIT 6").all()
+                env.DB.prepare("SELECT event_target as name, COUNT(*) as count FROM analytics_events WHERE event_name IN ('view_product', 'add_to_cart') AND event_target != '' GROUP BY event_target ORDER BY count DESC LIMIT 6").all(),
+                env.DB.prepare("SELECT substr(created_at, 1, 10) as day, COUNT(*) as pv, COUNT(DISTINCT visitor_hash) as uv FROM web_telemetry WHERE created_at >= date('now', '-30 days') GROUP BY day ORDER BY day ASC").all(),
+                env.DB.prepare("SELECT substr(created_at, 1, 10) as day, COUNT(*) as c FROM orders WHERE status != 'CANCELADO' AND created_at >= date('now', '-30 days') GROUP BY day ORDER BY day ASC").all()
             ]);
 
             let recentOrders = [];
@@ -993,6 +1030,7 @@ async function handleAdminStats(request, env, url, corsOrigin) {
                     avg_duration_sec: avgDurRow?.c || 0,
                     by_device: byDevice,
                     by_source: bySource,
+                    daily: buildDailySeries(dailyTrafficRows?.results, dailyOrdersRows?.results, 30),
                     funnel: {
                         landing_views: landingViewsRow?.c || 0,
                         catalog_views: catalogViewsRow?.c || 0,
