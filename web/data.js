@@ -119,7 +119,7 @@ const PRODUCTS = [
     {
         id: "exp_tinytan_7",
         name: "Expositor Colección Tiny Tan McDonald's (7 Figuras)",
-        price: 18.00,
+        price: 16.00,
         oldPrice: 25.00,
         category: "kpop",
         collection: "expositores",
@@ -142,8 +142,8 @@ const PRODUCTS = [
             {
                 name: "Pack",
                 options: [
-                    { label: "1 Expositor (18,00 €)", price: 18.00 },
-                    { label: "Pack Ahorro 2 Expositores (32,00 € • 16€/ud)", price: 32.00 }
+                    { label: "1 Expositor (16,00 €)", price: 16.00 },
+                    { label: "Pack Ahorro 2 Expositores (28,00 € • 14€/ud)", price: 28.00 }
                 ]
             },
             {
@@ -624,11 +624,11 @@ const VERIFIED_REVIEWS = [
 // ============================================================================
 const PASSPORT_DATA = {
     stats: {
-        totalOrders: 270,
+        totalOrders: 271,
         totalCountries: 23,
-        totalCities: 78,
+        totalCities: 79,
         averageRating: "4.9★",
-        kmTraveled: "+86.500 km",
+        kmTraveled: "+87.700 km",
         bambuHours: "+2.450 h"
     },
     unlockedCountries: [
@@ -664,9 +664,9 @@ const PASSPORT_DATA = {
             flag: "🇮🇹",
             name: "Italia",
             status: "Desbloqueado",
-            orders: 14,
-            percentage: 5,
-            cities: ["Milán", "Roma", "Florencia", "Turín", "Bolonia"]
+            orders: 15,
+            percentage: 6,
+            cities: ["Milán", "Roma", "Florencia", "Turín", "Bolonia", "Varedo"]
         },
         {
             code: "NL",
@@ -2547,8 +2547,8 @@ const VARIANT_EN_MAP = {
     "Contenido del Calendario": "Calendar contents",
     "Color Principal": "Main color",
     "Nombre en el Frontal": "Front engraved name",
-    "1 Expositor (18,00 €)": "1 Display Stand (18,00 €)",
-    "Pack Ahorro 2 Expositores (32,00 € • 16€/ud)": "2-Stand Savings Pack (32,00 € • 16€/ea)",
+    "1 Expositor (16,00 €)": "1 Display Stand (16,00 €)",
+    "Pack Ahorro 2 Expositores (28,00 € • 14€/ud)": "2-Stand Savings Pack (28,00 € • 14€/ea)",
     "Morado": "Purple",
     "Rojo": "Red",
     "Pack x2: 1 Rojo + 1 Morado": "Pack x2: 1 Red + 1 Purple",
@@ -2584,7 +2584,7 @@ function applyEnglishTranslationsIfNeeded() {
     const promoBar = document.querySelector(".top-promo-bar");
     if (promoBar) {
         if (window.location.pathname.includes("pasaporte")) {
-            promoBar.innerHTML = `🌍 <strong>PASSPORT:</strong> 23 Countries & +78 Cities<span class="promo-desktop-only"> <span class="sep">|</span> 🚚 Spain <strong>6,00 €</strong> • 🇪🇺 EU <strong>15,00 €</strong> • ✈️ Worldwide Tracked <span class="sep">|</span> 💳 Stripe / Bizum</span>`;
+            promoBar.innerHTML = `🌍 <strong>PASSPORT:</strong> 23 Countries & +79 Cities<span class="promo-desktop-only"> <span class="sep">|</span> 🚚 Spain <strong>6,00 €</strong> • 🇪🇺 EU <strong>15,00 €</strong> • ✈️ Worldwide Tracked <span class="sep">|</span> 💳 Stripe / Bizum</span>`;
         } else {
             promoBar.innerHTML = `🎁 <strong>FREE SHIPPING</strong> Spain >45€ • 🇪🇺 EU >90€<span class="promo-desktop-only"> <span class="sep">|</span> 🚚 Spain <strong>6,00 €</strong> • 🇪🇺 EU <strong>15,00 €</strong> • ✈️ Worldwide Tracked <span class="sep">|</span> 💳 Secure Stripe Checkout</span>`;
         }

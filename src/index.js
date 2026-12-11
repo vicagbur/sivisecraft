@@ -29,11 +29,11 @@ const FREE_SHIPPING_THRESHOLD_CENTS = 4500; // 45,00 €
 const AUTHORITATIVE_CATALOG = {
     exp_tinytan_7: {
         name: "Expositor Colección Tiny Tan McDonald's (7 Figuras)",
-        baseCents: 1800,
+        baseCents: 1600,
         resolveVariantCents: (meta) => {
             const m = String(meta || "").toLowerCase();
-            if (m.includes("pack ahorro 2") || m.includes("32,00") || m.includes("pack x2")) return 3200;
-            return 1800;
+            if (m.includes("pack ahorro 2") || m.includes("28,00") || m.includes("32,00") || m.includes("pack x2") || m.includes("2-stand")) return 2800;
+            return 1600;
         }
     },
     exp_dragon_ball: { name: "Expositor Dragon Ball Burger King con Luz LED", baseCents: 1600 },
