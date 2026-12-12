@@ -1508,6 +1508,11 @@ function openDirectCheckout() {
     const countryBox = document.getElementById("checkout-country-box");
     if (countryBox) countryBox.style.display = "block";
     overlay.classList.add("open");
+    const itemsDetails = overlay.querySelector(".checkout-items-details");
+    if (itemsDetails) {
+        if (window.innerWidth <= 860) itemsDetails.removeAttribute("open");
+        else itemsDetails.setAttribute("open", "");
+    }
     renderCheckoutSummary();
     selectPaymentMethod(activePaymentMethod);
 }
@@ -1601,6 +1606,23 @@ function renderCheckoutSummary() {
 }
 
 let lastCompletedOrder = null;
+
+function sendCartDirectViaWhatsApp() {
+    const cart = getCart();
+    if (!cart.length) {
+        showToast("Añade primero algún producto al carrito");
+        return;
+    }
+    const country = getSelectedCountry();
+    const tier = SHIPPING_TIERS[country.tier] || SHIPPING_TIERS.espana;
+    const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+    const shipping = calculateShippingCost(subtotal, tier.id);
+    const total = subtotal + shipping;
+    const itemsLines = cart.map(i => `• ${i.qty}x ${i.name}${i.meta ? " (" + i.meta + ")" : ""} — ${formatPrice(i.price * i.qty)}`).join("\n");
+    const msg = `¡Hola Víctor! Quiero hacer este pedido en SiviseCraft:\n\n${itemsLines}\n\nDestino: ${country.name}\nEnvío (${tier.label.replace(/\s*\([^)]*€[^)]*\)/g, "")}): ${shipping === 0 ? "GRATIS" : formatPrice(shipping)}\nTotal: ${formatPrice(total)}\n\n¿Me confirmas para pagarlo por Bizum o enlace?`;
+    trackHoldingEvent("checkout_whatsapp_shortcut", `${cart.length} artículos`);
+    window.open(`https://wa.me/${STORE_CONFIG.whatsappNumber}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+}
 
 async function submitDirectOrder(e) {
     e.preventDefault();
@@ -2048,17 +2070,19 @@ function injectSharedStoreModals() {
                         <div id="checkout-shipping-eta" style="font-size:0.75rem; color:var(--accent-pichi); margin-top:5px; font-weight:600;"></div>
                     </div>
 
-                    <div id="stripe-items-list" style="margin-top: 16px; max-height: 260px; overflow-y:auto;"></div>
-
-                    <div class="stripe-fee-row" style="margin-top: 16px;">
-                        <span>Subtotal</span>
-                        <span id="stripe-subtotal-cost" style="font-weight:600;">0,00 €</span>
-                    </div>
-                    <div class="stripe-fee-row">
-                        <span>Gastos de Envío</span>
-                        <span id="stripe-shipping-cost" style="font-weight:700; color:var(--accent-pichi);">0,00 €</span>
-                    </div>
-                    <div style="margin-top:20px; padding:12px; background:#fff; border:1px solid var(--border); border-radius:var(--radius-md); font-size:0.78rem; color:var(--text-secondary);">
+                    <details class="checkout-items-details" open>
+                        <summary class="checkout-items-toggle">Ver artículos y desglose</summary>
+                        <div id="stripe-items-list" style="margin-top: 12px; max-height: 240px; overflow-y:auto;"></div>
+                        <div class="stripe-fee-row" style="margin-top: 14px;">
+                            <span>Subtotal</span>
+                            <span id="stripe-subtotal-cost" style="font-weight:600;">0,00 €</span>
+                        </div>
+                        <div class="stripe-fee-row">
+                            <span>Gastos de Envío</span>
+                            <span id="stripe-shipping-cost" style="font-weight:700; color:var(--accent-pichi);">0,00 €</span>
+                        </div>
+                    </details>
+                    <div class="checkout-promise-box" style="margin-top:16px; padding:12px; background:#fff; border:1px solid var(--border); border-radius:var(--radius-md); font-size:0.78rem; color:var(--text-secondary);">
                         🎁 <strong>Promesa Taller SiviseCraft:</strong> Todos los pedidos se embalan a mano en Madrid e incluyen un llavero impreso en 3D de regalo.
                     </div>
                 </div>
@@ -2133,17 +2157,17 @@ function injectSharedStoreModals() {
                     <form id="checkout-form" onsubmit="submitDirectOrder(event)">
                         <h3 style="font-family: var(--font-heading); font-size: 1.05rem; margin-bottom: 10px;">2. Datos de Envío y Contacto</h3>
 
-                        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-                            <input type="text" id="chk-name" required class="stripe-input" placeholder="Nombre y Apellidos *">
-                            <input type="tel" id="chk-phone" required class="stripe-input" placeholder="Teléfono móvil (Bizum / Avisos) *">
+                        <div class="checkout-grid-2">
+                            <input type="text" id="chk-name" name="name" autocomplete="name" required class="stripe-input" placeholder="Nombre y Apellidos *">
+                            <input type="tel" id="chk-phone" name="tel" autocomplete="tel" inputmode="tel" required class="stripe-input" placeholder="Teléfono móvil (Bizum / Avisos) *">
                         </div>
-                        <input type="email" id="chk-email" required class="stripe-input" placeholder="Correo electrónico para seguimiento *">
+                        <input type="email" id="chk-email" name="email" autocomplete="email" inputmode="email" required class="stripe-input" placeholder="Correo electrónico para seguimiento *">
 
                         <div id="checkout-address-group">
-                            <input type="text" id="chk-address" required class="stripe-input" placeholder="Dirección completa de entrega a domicilio *">
-                            <div style="display:grid; grid-template-columns: 0.4fr 0.6fr; gap:10px;">
-                                <input type="text" id="chk-zip" required class="stripe-input" placeholder="C. Postal *">
-                                <input type="text" id="chk-city" required class="stripe-input" placeholder="Ciudad / Provincia *">
+                            <input type="text" id="chk-address" name="street-address" autocomplete="street-address" required class="stripe-input" placeholder="Dirección completa de entrega a domicilio *">
+                            <div class="checkout-grid-zip">
+                                <input type="text" id="chk-zip" name="postal-code" autocomplete="postal-code" inputmode="numeric" required class="stripe-input" placeholder="C. Postal *">
+                                <input type="text" id="chk-city" name="address-level2" autocomplete="address-level2" required class="stripe-input" placeholder="Ciudad / Provincia *">
                             </div>
                         </div>
 
@@ -2151,13 +2175,11 @@ function injectSharedStoreModals() {
 
                         <!-- Caja Bizum -->
                         <div id="pay-box-bizum" class="bizum-instructions-card">
-                            <h4>📱 Pago Directo por Bizum (Instantáneo y 0% Comisiones)</h4>
-                            <p style="color:var(--text-secondary); line-height:1.45; margin-bottom:10px;">
-                                Envía tu Bizum al móvil <strong>${STORE_CONFIG.bizumPhone}</strong> indicando tu código de pedido <strong>#SC</strong> en el concepto.
+                            <h4>📱 Pago por Bizum en 2 pasos (0% Comisiones)</h4>
+                            <p style="color:var(--text-secondary); line-height:1.45; margin:0;">
+                                <strong>1.</strong> Pulsa el botón de abajo para generar tu número de pedido <strong>#SC</strong>.<br>
+                                <strong>2.</strong> Envía el Bizum al <strong>${STORE_CONFIG.bizumPhone}</strong> poniendo ese código en el concepto (empezamos a fabricar al recibirlo).
                             </p>
-                            <div style="background:#fef2f2; border:1.5px solid #f87171; color:#991b1b; padding:10px 12px; border-radius:8px; font-size:0.82rem; font-weight:700; line-height:1.45;">
-                                ⚠️ AVISO IMPORTANTE: Este pedido no se realizará ni se enviará hasta la confirmación del pago por Bizum.
-                            </div>
                         </div>
 
                         <!-- Caja Stripe Tarjeta (Opción B: Pasarela Oficial Stripe Checkout con dirección ya vinculada) -->
@@ -2170,6 +2192,9 @@ function injectSharedStoreModals() {
 
                         <button type="submit" id="checkout-submit-btn" class="stripe-payment-btn">
                             Confirmar Pedido
+                        </button>
+                        <button type="button" class="btn-checkout-wa" onclick="sendCartDirectViaWhatsApp()">
+                            💬 ¿Con prisa? Pídelo por WhatsApp en 10 s
                         </button>
                         <p style="font-size:0.74rem; color:var(--text-secondary); margin-top:10px; line-height:1.45; text-align:center;">
                             <strong>Privacidad (RGPD):</strong> Responsable: Víctor Aguado (SiviseCraft, Madrid). Usamos tus datos únicamente para fabricar, enviar y facturar tu pedido (Art. 6.1.b y 6.1.c RGPD). No usamos cookies publicitarias. Derechos en <a href="mailto:hola@sivisecraft.es" style="color:inherit; text-decoration:underline;">hola@sivisecraft.es</a>.
