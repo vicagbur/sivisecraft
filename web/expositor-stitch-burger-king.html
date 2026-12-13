@@ -441,6 +441,27 @@
       text-decoration: none;
       font-weight: 700;
     }
+
+    @keyframes ohanaFloat {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-4px) rotate(4deg); }
+    }
+    .st-wink-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: linear-gradient(135deg, #ecfeff 0%, #eff6ff 100%);
+      border: 2px dashed var(--st-teal);
+      border-radius: 14px;
+      padding: 11px 14px;
+      margin-bottom: 18px;
+      font-size: 0.86rem;
+      color: #0f172a;
+    }
+    .st-paw-svg {
+      animation: ohanaFloat 3.4s ease-in-out infinite;
+      flex-shrink: 0;
+    }
   </style>
 </head>
 <body class="stitch-page">
@@ -487,6 +508,20 @@
         <p class="st-lead">
           El soporte definitivo para que tus 6 figuras de Stitch de Burger King luzcan juntas, ordenadas y sin volcar. Diseñado con la silueta de las orejas de Stitch y el rótulo <strong>STITCH</strong> en 3D bicolor azul cobalto y turquesa.
         </p>
+
+        <div class="st-wink-box">
+          <svg class="st-paw-svg" width="38" height="38" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+            <path d="M9 21 C4 13 7 4 14 7 C17 9 18 14 17 18" fill="#2563eb" stroke="#1e3a8a" stroke-width="2"/>
+            <path d="M35 21 C40 13 37 4 30 7 C27 9 26 14 27 18" fill="#2563eb" stroke="#1e3a8a" stroke-width="2"/>
+            <ellipse cx="22" cy="24" rx="11" ry="9.5" fill="#3b82f6" stroke="#1e3a8a" stroke-width="2"/>
+            <ellipse cx="18" cy="22" rx="2.3" ry="3" fill="#0f172a"/>
+            <ellipse cx="26" cy="22" rx="2.3" ry="3" fill="#0f172a"/>
+            <ellipse cx="22" cy="26.5" rx="3" ry="2" fill="#1e3a8a"/>
+            <circle cx="34" cy="33" r="6" fill="#f43f5e" stroke="#fff" stroke-width="1.5"/>
+            <text x="34" y="35.5" text-anchor="middle" font-size="6.5" font-weight="800" fill="#fff" font-family="sans-serif">626</text>
+          </svg>
+          <span><strong>Regla del Experimento 626:</strong> «<em>Ohana</em> significa familia… y en tu estantería ningún Stitch se queda suelto ni caído.»</span>
+        </div>
 
         <ul class="st-feature-list">
           <li><strong>Encajes calibrados por figura:</strong> cada uno de los 6 muñecos tiene su apoyo exacto (incluido el de la tabla de surf y el ukelele).</li>

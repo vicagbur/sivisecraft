@@ -450,9 +450,58 @@
     #shared-modals-mount {
       color: #111827;
     }
+
+    /* Guiños góticos animados: telarañas y Cosa */
+    .nv-wrap {
+      position: relative;
+    }
+    .nv-cobweb {
+      position: fixed;
+      top: 0;
+      width: 140px;
+      height: 140px;
+      pointer-events: none;
+      opacity: 0.22;
+      z-index: 0;
+    }
+    .nv-cobweb.left { left: 0; }
+    .nv-cobweb.right { right: 0; transform: scaleX(-1); }
+    .nv-wrap > * { position: relative; z-index: 1; }
+
+    @keyframes thingTap {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      25% { transform: translateY(-4px) rotate(-3deg); }
+      50% { transform: translateY(0) rotate(2deg); }
+      75% { transform: translateY(-3px) rotate(-2deg); }
+    }
+    .nv-thing-svg {
+      animation: thingTap 3.6s ease-in-out infinite;
+      transform-origin: bottom center;
+      flex-shrink: 0;
+    }
+    .nv-wink-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(168, 85, 247, 0.1);
+      border: 1px dashed var(--nv-purple);
+      border-radius: 10px;
+      padding: 11px 14px;
+      margin-bottom: 18px;
+      font-size: 0.86rem;
+      color: #e9d5ff;
+    }
   </style>
 </head>
 <body class="nevermore-page">
+  <svg class="nv-cobweb left" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+    <path d="M0 0 L120 0 M0 0 L104 60 M0 0 L60 104 M0 0 L0 120" stroke="#c084fc" stroke-width="1"/>
+    <path d="M28 0 Q24 20 0 28 M56 0 Q48 40 0 56 M88 0 Q72 64 0 88" stroke="#c084fc" stroke-width="1"/>
+  </svg>
+  <svg class="nv-cobweb right" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+    <path d="M0 0 L120 0 M0 0 L104 60 M0 0 L60 104 M0 0 L0 120" stroke="#c084fc" stroke-width="1"/>
+    <path d="M28 0 Q24 20 0 28 M56 0 Q48 40 0 56 M88 0 Q72 64 0 88" stroke="#c084fc" stroke-width="1"/>
+  </svg>
   <div class="nv-wrap">
     <header class="nv-header">
       <a class="nv-brand" href="index.html">
@@ -497,6 +546,14 @@
         <p class="nv-lead">
           Dale a tus figuras de Miércoles el altar oscuro que merecen. Impreso en 3D en negro mate texturizado con detalles en morado Nevermore, combina la silueta de ataúd con la tipografía <strong>WEDNESDAY</strong> en el nivel superior y el escudo oficial <strong>Unitas Est Invicta 1791</strong> en la base.
         </p>
+
+        <div class="nv-wink-box">
+          <svg class="nv-thing-svg" width="34" height="34" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <path d="M12 34 C11 26 11 20 12 16 L12 8 C12 6.5 14 6.5 14.5 8 L15 15 L16 6 C16 4.5 18.2 4.5 18.5 6 L19 15 L20.5 7 C20.8 5.5 23 5.5 23 7.2 L23 16 L25 10 C25.5 8.5 27.5 9 27.2 10.8 L25.5 19 L29 16 C30.5 15 32 16.5 30.5 18.2 L25 25 C24 29 23.5 32 23 34 Z" fill="#e9d5ff" stroke="#7e22ce" stroke-width="1.5"/>
+            <path d="M14 23 L22 25 M15 26 L16 28 M19 27 L20 29" stroke="#7e22ce" stroke-width="1.2" stroke-linecap="round"/>
+          </svg>
+          <span><strong>Cosa aprueba este ataúd:</strong> «Ni los martes ni los jueves… aquí solo brillan los Miércoles (con Enid y Tyler a salvo sin caerse).»</span>
+        </div>
 
         <ul class="nv-specs">
           <li><strong>Encaje hexagonal exacto:</strong> ranuras calibradas al milímetro para sujetar las peanas de tus figuras sin holguras.</li>
