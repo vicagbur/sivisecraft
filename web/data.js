@@ -2210,8 +2210,56 @@ function injectSharedStoreModals() {
                 </div>
             </div>
         </div>
+
+        <!-- Widget flotante global de Soporte (todas las páginas + landings) -->
+        <div id="sc-support-widget" class="sc-support-widget">
+            <div id="sc-support-card" class="sc-support-card" role="dialog" aria-label="Soporte SiviseCraft">
+                <div class="sc-support-head">
+                    <div>
+                        <strong id="sc-sup-title">${getCurrentLang() === "en" ? "Need help or custom 3D?" : "¿Dudas o encargo a medida?"}</strong>
+                        <small id="sc-sup-sub">${getCurrentLang() === "en" ? "Direct support with Víctor (Madrid)" : "Atención directa con Víctor (Madrid)"}</small>
+                    </div>
+                    <button type="button" class="sc-support-close" onclick="toggleSupportWidget(false)" aria-label="Cerrar">&times;</button>
+                </div>
+                <div class="sc-support-links">
+                    <a id="sc-sup-wa-link" class="sc-support-item wa" href="https://wa.me/${STORE_CONFIG.whatsappNumber}?text=${encodeURIComponent((getCurrentLang() === "en" ? "Hi Víctor! I'm on " : "¡Hola Víctor! Estoy viendo ") + (document.title || "sivisecraft.es") + (getCurrentLang() === "en" ? " and had a question." : " y tenía una consulta."))}" target="_blank" rel="noopener" onclick="if(typeof trackHoldingEvent==='function') trackHoldingEvent('support_whatsapp', location.pathname);">
+                        <span>💬</span>
+                        <span>WhatsApp Directo<small>654 95 06 45 · ${getCurrentLang() === "en" ? "Fast reply" : "Respuesta rápida"}</small></span>
+                    </a>
+                    <a class="sc-support-item" href="mailto:hola@sivisecraft.es?subject=${encodeURIComponent("Consulta SiviseCraft")}" onclick="if(typeof trackHoldingEvent==='function') trackHoldingEvent('support_email', location.pathname);">
+                        <span>✉️</span>
+                        <span>Email Taller<small>hola@sivisecraft.es</small></span>
+                    </a>
+                    <button type="button" class="sc-support-item" onclick="toggleSupportWidget(false); openTrackingModal();">
+                        <span>📦</span>
+                        <span>${getCurrentLang() === "en" ? "Track my order" : "Estado de mi pedido"}<small>${getCurrentLang() === "en" ? "Search code #SC-XXXXXX" : "Buscar código #SC-XXXXXX"}</small></span>
+                    </button>
+                </div>
+            </div>
+            <button type="button" class="sc-support-fab" onclick="toggleSupportWidget()" aria-expanded="false" aria-controls="sc-support-card">
+                <span class="sc-support-dot" aria-hidden="true"></span>
+                <span>💬 ${getCurrentLang() === "en" ? "Support" : "Soporte"}</span>
+            </button>
+        </div>
     `;
 }
+
+function toggleSupportWidget(forceState) {
+    const card = document.getElementById("sc-support-card");
+    const fab = document.querySelector(".sc-support-fab");
+    if (!card) return;
+    const nextOpen = typeof forceState === "boolean" ? forceState : !card.classList.contains("open");
+    card.classList.toggle("open", nextOpen);
+    if (fab) fab.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+}
+
+document.addEventListener("click", (e) => {
+    const widget = document.getElementById("sc-support-widget");
+    const card = document.getElementById("sc-support-card");
+    if (widget && card && card.classList.contains("open") && !widget.contains(e.target)) {
+        toggleSupportWidget(false);
+    }
+});
 
 // Renderizar tarjetas de reseñas verificadas
 function renderVerifiedReviews(containerId, limit = null) {
