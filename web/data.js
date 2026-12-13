@@ -131,6 +131,8 @@ const PRODUCTS = [
         gallery: [
             "img/tinytan_nombres.jpg",
             "img/tinytan_1.jpg",
+            "img/tinytan_2.jpg",
+            "img/tinytan_3.jpg",
             "https://i.etsystatic.com/48356593/r/il/efd878/7293826835/il_fullxfull.7293826835_1gsp.jpg",
             "https://i.etsystatic.com/48356593/r/il/3c0425/7293827383/il_fullxfull.7293827383_jut7.jpg",
             "https://i.etsystatic.com/48356593/r/il/8765c2/7293828011/il_fullxfull.7293828011_n4fy.jpg",
@@ -406,7 +408,11 @@ const PRODUCTS = [
         channelInfo: "Con escudo Nevermore Academy en relieve bicolor",
         image: "img/miercoles_1.jpg",
         gallery: [
-            "img/miercoles_1.jpg"
+            "img/miercoles_1.jpg",
+            "img/miercoles_2.jpg",
+            "img/miercoles_3.jpg",
+            "img/miercoles_4.jpg",
+            "img/miercoles_5.jpg"
         ],
         desc: "Expositor con silueta de ataúd en negro mate texturizado y detalles en morado Nevermore. Incluye la tipografía 'WEDNESDAY' en el compartimento superior, el escudo 'Unitas Est Invicta 1791' de Nevermore Academy en el inferior y ranuras hexagonales a medida para las peanas de las figuras. Figuras no incluidas.",
         variants: []
