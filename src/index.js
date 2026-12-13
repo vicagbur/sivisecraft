@@ -964,6 +964,7 @@ async function handleAdminStats(request, env, url, corsOrigin) {
                 checkoutOpenRow,
                 ordersRow,
                 topProductsRows,
+                topPagesRows,
                 dailyTrafficRows,
                 dailyOrdersRows
             ] = await Promise.all([
@@ -982,6 +983,7 @@ async function handleAdminStats(request, env, url, corsOrigin) {
                 env.DB.prepare("SELECT COUNT(*) as c FROM analytics_events WHERE event_name = 'open_checkout'").first(),
                 env.DB.prepare("SELECT COUNT(*) as c FROM orders WHERE status != 'CANCELADO'").first(),
                 env.DB.prepare("SELECT event_target as name, COUNT(*) as count FROM analytics_events WHERE event_name IN ('view_product', 'add_to_cart') AND event_target != '' GROUP BY event_target ORDER BY count DESC LIMIT 6").all(),
+                env.DB.prepare("SELECT path, COUNT(*) as pageviews, COUNT(DISTINCT visitor_hash) as unique_visitors, SUM(CASE WHEN created_at >= date('now') THEN 1 ELSE 0 END) as today_pageviews, ROUND(AVG(CASE WHEN duration_sec > 0 THEN duration_sec END)) as avg_duration_sec FROM web_telemetry GROUP BY path ORDER BY pageviews DESC LIMIT 40").all(),
                 env.DB.prepare("SELECT substr(created_at, 1, 10) as day, COUNT(*) as pv, COUNT(DISTINCT visitor_hash) as uv FROM web_telemetry WHERE created_at >= date('now', '-30 days') GROUP BY day ORDER BY day ASC").all(),
                 env.DB.prepare("SELECT substr(created_at, 1, 10) as day, COUNT(*) as c FROM orders WHERE status != 'CANCELADO' AND created_at >= date('now', '-30 days') GROUP BY day ORDER BY day ASC").all()
             ]);
@@ -1039,7 +1041,15 @@ async function handleAdminStats(request, env, url, corsOrigin) {
                         checkout_opens: checkoutOpenRow?.c || 0,
                         orders_submitted: ordersRow?.c || 0
                     },
-                    top_products: topProductsRows?.results || []
+                    top_products: topProductsRows?.results || [],
+                    top_pages: (topPagesRows?.results || []).map(p => ({
+                        path: p.path || "/",
+                        count: p.pageviews || 0,
+                        pageviews: p.pageviews || 0,
+                        unique_visitors: p.unique_visitors || 0,
+                        today_pageviews: p.today_pageviews || 0,
+                        avg_duration_sec: p.avg_duration_sec || 0
+                    }))
                 }
             }), { status: 200, headers: jsonHeaders });
         } catch (err) {
@@ -1090,6 +1100,27 @@ async function handleAdminStats(request, env, url, corsOrigin) {
     });
     const topProducts = Object.entries(prodCounts).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count).slice(0, 6);
 
+    const pageMap = {};
+    sessions.forEach(s => {
+        const p = s.path || "/";
+        if (!pageMap[p]) pageMap[p] = { path: p, pageviews: 0, visitors: new Set(), today_pageviews: 0, durSum: 0, durCount: 0 };
+        pageMap[p].pageviews += 1;
+        pageMap[p].visitors.add(s.visitor_hash);
+        if (s.created_at.startsWith(nowIsoDate)) pageMap[p].today_pageviews += 1;
+        if (s.duration_sec > 0) { pageMap[p].durSum += s.duration_sec; pageMap[p].durCount += 1; }
+    });
+    const topPages = Object.values(pageMap)
+        .map(x => ({
+            path: x.path,
+            count: x.pageviews,
+            pageviews: x.pageviews,
+            unique_visitors: x.visitors.size,
+            today_pageviews: x.today_pageviews,
+            avg_duration_sec: x.durCount > 0 ? Math.round(x.durSum / x.durCount) : 0
+        }))
+        .sort((a, b) => b.pageviews - a.pageviews)
+        .slice(0, 40);
+
     return new Response(JSON.stringify({
         ok: true,
         project: "sivisecraft",
@@ -1113,7 +1144,8 @@ async function handleAdminStats(request, env, url, corsOrigin) {
             by_device: byDevice,
             by_source: bySource,
             funnel,
-            top_products: topProducts
+            top_products: topProducts,
+            top_pages: topPages
         }
     }), { status: 200, headers: jsonHeaders });
 }
