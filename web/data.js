@@ -412,7 +412,8 @@ const PRODUCTS = [
             "img/miercoles_2.jpg",
             "img/miercoles_3.jpg",
             "img/miercoles_4.jpg",
-            "img/miercoles_5.jpg"
+            "img/miercoles_5.jpg",
+            "img/miercoles_6.jpg"
         ],
         desc: "Expositor con silueta de ataúd en negro mate texturizado y detalles en morado Nevermore. Incluye la tipografía 'WEDNESDAY' en el compartimento superior, el escudo 'Unitas Est Invicta 1791' de Nevermore Academy en el inferior y ranuras hexagonales a medida para las peanas de las figuras. Figuras no incluidas.",
         variants: []
