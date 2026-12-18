@@ -208,6 +208,20 @@ export default {
             return handleAdminTestNotifications(request, env, url, corsOrigin);
         }
 
+        // Validación pública de códigos de descuento en el carrito/checkout
+        if (url.pathname === "/api/coupons/validate") {
+            if (request.method === "OPTIONS") return handleOptions(corsOrigin);
+            if (request.method !== "POST") return methodNotAllowed(corsOrigin);
+            return handleValidateCoupon(request, env, corsOrigin);
+        }
+
+        // Gestión administrativa de códigos de descuento (Protegido por ADMIN_KEY)
+        if (url.pathname === "/api/admin/coupons") {
+            if (request.method === "OPTIONS") return handleOptions(corsOrigin);
+            if (request.method !== "POST") return methodNotAllowed(corsOrigin);
+            return handleAdminCoupons(request, env, url, corsOrigin);
+        }
+
         // Registro de pedidos directos (Bizum) + Notificaciones automáticas
         if (url.pathname === "/api/orders") {
             if (request.method === "OPTIONS") return handleOptions(corsOrigin);
@@ -286,6 +300,7 @@ async function handleCheckout(request, env, ctx, corsOrigin) {
             countryCode,
             shippingTierLabel,
             shippingTierId,
+            discountCode,
             items
         } = body || {};
 
@@ -330,9 +345,34 @@ async function handleCheckout(request, env, ctx, corsOrigin) {
             });
         }
 
-        const verifiedShipping = resolveShippingCents(shippingTierLabel, subtotalCents, shippingTierId, countryCode || customer?.countryCode);
+        const resolvedCountryCode = String(countryCode || customer?.countryCode || "ES").toUpperCase();
+        // El envío gratis se evalúa SIEMPRE sobre el subtotal original SIN descuento (decisión comercial)
+        const verifiedShipping = resolveShippingCents(shippingTierLabel, subtotalCents, shippingTierId, resolvedCountryCode);
         const safeBaseUrl = resolveSafeBaseUrl(request);
         const safeOrderId = await ensureUniqueOrderId(env, orderId);
+
+        let couponEval = { applied: false, valid: true, code: "", discountCents: 0, label: "" };
+        if (String(discountCode || "").trim()) {
+            couponEval = await evaluateDiscountCode(env, discountCode, subtotalCents, verifiedShipping.cents, resolvedCountryCode);
+            if (!couponEval.valid) {
+                return new Response(
+                    JSON.stringify({ error: couponEval.error, message: couponEval.message }),
+                    { status: 400, headers: jsonHeaders }
+                );
+            }
+        }
+        const discountCents = couponEval.applied ? couponEval.discountCents : 0;
+        const totalCents = Math.max(0, subtotalCents + verifiedShipping.cents - discountCents);
+
+        if (totalCents < 50) {
+            return new Response(
+                JSON.stringify({
+                    error: "MIN_STRIPE_AMOUNT",
+                    message: "El total con descuento para pagar con tarjeta debe ser al menos 0,50 € (puedes usar Bizum)."
+                }),
+                { status: 400, headers: jsonHeaders }
+            );
+        }
 
         // Construir parámetros form-urlencoded para la API oficial de Stripe Checkout Sessions
         // Al omitir payment_method_types[], Stripe activa Dynamic Payment Methods (Tarjeta, Apple Pay, Google Pay, Bizum si está habilitado en Dashboard)
@@ -355,7 +395,7 @@ async function handleCheckout(request, env, ctx, corsOrigin) {
         const metadata = {
             order_id: safeOrderId,
             pedido_id: safeOrderId,
-            pais_destino: String(countryCode || customer?.countryCode || "ES").toUpperCase(),
+            pais_destino: resolvedCountryCode,
             cliente_nombre: String(customer?.name || "").slice(0, 120),
             cliente_telefono: String(customer?.phone || "").slice(0, 30),
             direccion_entrega: `${String(customer?.address || "")}, ${String(customer?.zip || "")} ${String(customer?.city || "")}`.slice(0, 250),
@@ -363,6 +403,10 @@ async function handleCheckout(request, env, ctx, corsOrigin) {
             notas_taller: String(customer?.notes || "Sin notas").slice(0, 250),
             resumen_articulos: summaryItems
         };
+        if (couponEval.applied && discountCents > 0) {
+            metadata.cupon_descuento = couponEval.code;
+            metadata.descuento_eur = formatEurFromCents(discountCents);
+        }
 
         Object.entries(metadata).forEach(([k, v]) => {
             params.append(`metadata[${k}]`, v);
@@ -393,6 +437,35 @@ async function handleCheckout(request, env, ctx, corsOrigin) {
         );
         params.append(`line_items[${shippingIndex}][quantity]`, "1");
 
+        if (discountCents > 0) {
+            const couponParams = new URLSearchParams();
+            couponParams.append("amount_off", String(discountCents));
+            couponParams.append("currency", "eur");
+            couponParams.append("duration", "once");
+            couponParams.append("max_redemptions", "1");
+            couponParams.append("name", `Cupon ${couponEval.code}`.slice(0, 40));
+
+            const couponResp = await fetch("https://api.stripe.com/v1/coupons", {
+                method: "POST",
+                headers: {
+                    "Authorization": `Bearer ${stripeSecretKey}`,
+                    "Content-Type": "application/x-www-form-urlencoded"
+                },
+                body: couponParams.toString()
+            });
+            const stripeCoupon = await couponResp.json().catch(() => ({}));
+            if (!couponResp.ok || !stripeCoupon.id) {
+                return new Response(
+                    JSON.stringify({
+                        error: "STRIPE_COUPON_ERROR",
+                        message: "No se pudo aplicar el descuento en la pasarela de pago. Inténtalo de nuevo o usa Bizum."
+                    }),
+                    { status: 502, headers: jsonHeaders }
+                );
+            }
+            params.append("discounts[0][coupon]", stripeCoupon.id);
+        }
+
         const stripeResponse = await fetch("https://api.stripe.com/v1/checkout/sessions", {
             method: "POST",
             headers: {
@@ -422,14 +495,17 @@ async function handleCheckout(request, env, ctx, corsOrigin) {
             customer_name: String(customer?.name || "").slice(0, 120),
             customer_email: String(customer?.email || "").slice(0, 120),
             customer_phone: String(customer?.phone || "").slice(0, 40),
-            country_code: String(countryCode || customer?.countryCode || "ES").toUpperCase().slice(0, 16),
+            country_code: resolvedCountryCode.slice(0, 16),
             shipping_label: verifiedShipping.label,
             address: `${customer?.address || ""}, ${customer?.zip || ""} ${customer?.city || ""}`.trim().slice(0, 260),
             notes: String(customer?.notes || "").slice(0, 300),
             items_json: JSON.stringify(verifiedItems),
             subtotal_cents: subtotalCents,
             shipping_cents: verifiedShipping.cents,
-            total_cents: subtotalCents + verifiedShipping.cents,
+            discount_code: couponEval.applied ? couponEval.code : "",
+            discount_cents: discountCents,
+            coupon_redeemed: 0,
+            total_cents: totalCents,
             stripe_session_id: String(sessionData.id || ""),
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString()
@@ -541,6 +617,26 @@ async function ensureTables(db) {
         `).run();
 
         await db.prepare(`CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at)`).run();
+
+        await db.prepare(`
+            CREATE TABLE IF NOT EXISTS discount_codes (
+                code TEXT PRIMARY KEY,
+                type TEXT NOT NULL DEFAULT 'percent',
+                value INTEGER NOT NULL DEFAULT 10,
+                min_subtotal_cents INTEGER NOT NULL DEFAULT 0,
+                only_country TEXT DEFAULT '',
+                max_uses INTEGER NOT NULL DEFAULT 0,
+                used_count INTEGER NOT NULL DEFAULT 0,
+                expires_at TEXT DEFAULT '',
+                active INTEGER NOT NULL DEFAULT 1,
+                note TEXT DEFAULT '',
+                created_at TEXT NOT NULL
+            )
+        `).run();
+
+        try { await db.prepare("ALTER TABLE orders ADD COLUMN discount_code TEXT DEFAULT ''").run(); } catch (_e) {}
+        try { await db.prepare("ALTER TABLE orders ADD COLUMN discount_cents INTEGER NOT NULL DEFAULT 0").run(); } catch (_e) {}
+        try { await db.prepare("ALTER TABLE orders ADD COLUMN coupon_redeemed INTEGER NOT NULL DEFAULT 0").run(); } catch (_e) {}
 
         // Tablas aisladas para Espacio Sintra (www.espaciosintra.es — Holding Analytics)
         await db.prepare(`
@@ -996,8 +1092,15 @@ async function handleAdminStats(request, env, url, corsOrigin) {
                     total: Number(((o.total_cents || 0) / 100).toFixed(2)),
                     subtotal: Number(((o.subtotal_cents || 0) / 100).toFixed(2)),
                     shipping: Number(((o.shipping_cents || 0) / 100).toFixed(2)),
+                    discount: Number(((o.discount_cents || 0) / 100).toFixed(2)),
                     items: (() => { try { return JSON.parse(o.items_json || "[]"); } catch { return []; } })()
                 }));
+            } catch (_e) {}
+
+            let discountCodes = [];
+            try {
+                const couponsRes = await env.DB.prepare("SELECT * FROM discount_codes ORDER BY created_at DESC LIMIT 100").all();
+                discountCodes = couponsRes?.results || [];
             } catch (_e) {}
 
             const totalVisitors = uniqVisRow?.c || 0;
@@ -1022,6 +1125,7 @@ async function handleAdminStats(request, env, url, corsOrigin) {
                     stripe_webhook: Boolean(env.STRIPE_WEBHOOK_SECRET)
                 },
                 recent_orders: recentOrders,
+                discount_codes: discountCodes,
                 traffic: {
                     total_pageviews: totalPvRow?.c || 0,
                     unique_visitors: totalVisitors,
@@ -1133,6 +1237,7 @@ async function handleAdminStats(request, env, url, corsOrigin) {
             stripe_webhook: Boolean(env.STRIPE_WEBHOOK_SECRET)
         },
         recent_orders: [],
+        discount_codes: [],
         traffic: {
             total_pageviews: totalPageviews,
             unique_visitors: uniqueVisitors,
@@ -1157,6 +1262,292 @@ async function handleAdminStats(request, env, url, corsOrigin) {
 
 function formatEurFromCents(cents) {
     return (Number(cents || 0) / 100).toFixed(2).replace(".", ",") + " €";
+}
+
+function normalizeCouponCode(rawCode) {
+    return String(rawCode || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9_-]/g, "")
+        .slice(0, 32);
+}
+
+function generateRandomCouponCode() {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const arr = new Uint8Array(6);
+    crypto.getRandomValues(arr);
+    return "SC-" + Array.from(arr, b => alphabet[b % alphabet.length]).join("");
+}
+
+async function evaluateDiscountCode(env, rawCode, subtotalCents, shippingCents, countryCode) {
+    const code = normalizeCouponCode(rawCode);
+    if (!code) {
+        return { applied: false, valid: true, code: "", discountCents: 0, label: "" };
+    }
+    if (!env.DB) {
+        return {
+            applied: false,
+            valid: false,
+            error: "COUPON_DB_UNAVAILABLE",
+            message: "Servicio de cupones no disponible temporalmente."
+        };
+    }
+
+    await ensureTables(env.DB);
+    const row = await env.DB.prepare("SELECT * FROM discount_codes WHERE code = ? LIMIT 1").bind(code).first();
+
+    if (!row || !Number(row.active)) {
+        return {
+            applied: false,
+            valid: false,
+            error: "COUPON_INVALID",
+            message: "El código de descuento no es válido o no está activo."
+        };
+    }
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    if (row.expires_at && todayStr > String(row.expires_at).slice(0, 10)) {
+        return {
+            applied: false,
+            valid: false,
+            error: "COUPON_EXPIRED",
+            message: "Este código de descuento ha caducado."
+        };
+    }
+
+    if (Number(row.max_uses) > 0 && Number(row.used_count) >= Number(row.max_uses)) {
+        return {
+            applied: false,
+            valid: false,
+            error: "COUPON_MAX_USES",
+            message: "Este código ya ha agotado su número máximo de usos."
+        };
+    }
+
+    const minCents = Number(row.min_subtotal_cents || 0);
+    if (minCents > 0 && subtotalCents < minCents) {
+        return {
+            applied: false,
+            valid: false,
+            error: "COUPON_MIN_SUBTOTAL",
+            message: `Este código requiere al menos ${formatEurFromCents(minCents)} en productos.`
+        };
+    }
+
+    const cc = String(countryCode || "ES").toUpperCase();
+    const onlyCountry = String(row.only_country || "").toUpperCase();
+    if (onlyCountry === "ES" && cc !== "ES") {
+        return {
+            applied: false,
+            valid: false,
+            error: "COUPON_COUNTRY",
+            message: "Este código solo es válido para envíos a España."
+        };
+    }
+    if (onlyCountry === "UE" && cc !== "ES" && COUNTRY_TO_TIER[cc] !== "ue") {
+        return {
+            applied: false,
+            valid: false,
+            error: "COUPON_COUNTRY",
+            message: "Este código solo es válido para envíos en España y Unión Europea."
+        };
+    }
+
+    if (row.type === "free_shipping" && shippingCents <= 0) {
+        return {
+            applied: false,
+            valid: false,
+            error: "COUPON_ALREADY_FREE_SHIPPING",
+            message: "¡Tu pedido ya tiene Envío GRATIS sin necesidad de cupón!"
+        };
+    }
+
+    let discountCents = 0;
+    let label = "";
+    if (row.type === "percent") {
+        const pct = Math.max(0, Math.min(100, Number(row.value || 0)));
+        discountCents = Math.min(subtotalCents, Math.round((subtotalCents * pct) / 100));
+        label = `-${pct}%`;
+    } else if (row.type === "fixed") {
+        const fix = Math.max(0, Number(row.value || 0));
+        discountCents = Math.min(subtotalCents, fix);
+        label = `-${formatEurFromCents(fix)}`;
+    } else if (row.type === "free_shipping") {
+        discountCents = Math.max(0, shippingCents);
+        label = "Envío gratis";
+    }
+
+    return {
+        applied: true,
+        valid: true,
+        code: row.code,
+        type: row.type,
+        value: Number(row.value || 0),
+        min_subtotal_cents: minCents,
+        only_country: onlyCountry,
+        discountCents,
+        label
+    };
+}
+
+async function handleValidateCoupon(request, env, corsOrigin) {
+    const jsonHeaders = { "Content-Type": "application/json", ...getSecurityHeaders(corsOrigin) };
+    try {
+        const body = await request.json();
+        const { code, items, countryCode, shippingTierId, shippingTierLabel } = body || {};
+
+        if (!items || !Array.isArray(items) || items.length === 0) {
+            return new Response(
+                JSON.stringify({ ok: false, error: "INVALID_CART", message: "Añade algún producto al carrito primero." }),
+                { status: 400, headers: jsonHeaders }
+            );
+        }
+
+        let subtotalCents = 0;
+        for (const item of items) {
+            const qty = Number(item.qty || 1);
+            if (!Number.isInteger(qty) || qty < 1 || qty > 25) continue;
+            const product = lookupCatalogProduct(item);
+            const unitCents = product
+                ? (product.resolveVariantCents ? product.resolveVariantCents(item.meta) : product.baseCents)
+                : Math.max(0, Math.round(Number(item.price || 0) * 100));
+            subtotalCents += unitCents * qty;
+        }
+
+        const resolvedCountry = String(countryCode || "ES").toUpperCase();
+        // El envío gratis se evalúa sobre el subtotal original SIN descuento
+        const verifiedShipping = resolveShippingCents(shippingTierLabel, subtotalCents, shippingTierId, resolvedCountry);
+        const evalRes = await evaluateDiscountCode(env, code, subtotalCents, verifiedShipping.cents, resolvedCountry);
+
+        if (!evalRes.valid || !evalRes.applied) {
+            return new Response(
+                JSON.stringify({
+                    ok: false,
+                    error: evalRes.error || "COUPON_INVALID",
+                    message: evalRes.message || "El código de descuento no es válido."
+                }),
+                { status: 200, headers: jsonHeaders }
+            );
+        }
+
+        const totalCents = Math.max(0, subtotalCents + verifiedShipping.cents - evalRes.discountCents);
+        return new Response(
+            JSON.stringify({
+                ok: true,
+                coupon: evalRes,
+                subtotalCents,
+                shippingCents: verifiedShipping.cents,
+                discountCents: evalRes.discountCents,
+                totalCents
+            }),
+            { status: 200, headers: jsonHeaders }
+        );
+    } catch (_err) {
+        return new Response(
+            JSON.stringify({ ok: false, error: "SERVER_ERROR", message: "No se pudo validar el código ahora mismo." }),
+            { status: 500, headers: jsonHeaders }
+        );
+    }
+}
+
+async function handleAdminCoupons(request, env, url, corsOrigin) {
+    const jsonHeaders = {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+        ...getSecurityHeaders(corsOrigin)
+    };
+    const adminKey = (env.ADMIN_KEY || "").trim();
+    const providedKey = request.headers.get("X-Admin-Key") || url.searchParams.get("key");
+    if (!adminKey || !providedKey || providedKey !== adminKey) {
+        return new Response(JSON.stringify({ ok: false, error: "UNAUTHORIZED" }), { status: 401, headers: jsonHeaders });
+    }
+    if (!env.DB) {
+        return new Response(JSON.stringify({ ok: false, error: "DB_UNAVAILABLE" }), { status: 503, headers: jsonHeaders });
+    }
+
+    try {
+        await ensureTables(env.DB);
+        const body = await request.json();
+        const action = String(body?.action || "").toLowerCase();
+
+        if (action === "create") {
+            let code = normalizeCouponCode(body.code);
+            if (!code) code = generateRandomCouponCode();
+            if (code.length < 3 || code.length > 24) {
+                return new Response(JSON.stringify({ ok: false, error: "El código debe tener entre 3 y 24 caracteres." }), { status: 400, headers: jsonHeaders });
+            }
+
+            const type = ["percent", "fixed", "free_shipping"].includes(body.type) ? body.type : "percent";
+            let value = 0;
+            if (type === "percent") {
+                value = Math.round(Number(body.value || 0));
+                if (!Number.isFinite(value) || value < 1 || value > 100) {
+                    return new Response(JSON.stringify({ ok: false, error: "El porcentaje debe estar entre 1 y 100." }), { status: 400, headers: jsonHeaders });
+                }
+            } else if (type === "fixed") {
+                value = body.value_cents != null
+                    ? Math.round(Number(body.value_cents))
+                    : Math.round(Number(body.value_eur ?? body.value ?? 0) * 100);
+                if (!Number.isFinite(value) || value <= 0) {
+                    return new Response(JSON.stringify({ ok: false, error: "El descuento fijo en € debe ser mayor que 0." }), { status: 400, headers: jsonHeaders });
+                }
+            }
+
+            const minSubtotalCents = body.min_subtotal_cents != null
+                ? Math.max(0, Math.round(Number(body.min_subtotal_cents)))
+                : Math.max(0, Math.round(Number(body.min_subtotal_eur || 0) * 100));
+            const onlyCountry = ["", "ES", "UE"].includes(String(body.only_country || "").toUpperCase())
+                ? String(body.only_country || "").toUpperCase()
+                : "";
+            const maxUses = Math.max(0, Math.round(Number(body.max_uses || 0)));
+            const expiresAt = /^\d{4}-\d{2}-\d{2}$/.test(String(body.expires_at || "").trim())
+                ? String(body.expires_at).trim()
+                : "";
+            const note = String(body.note || "").trim().slice(0, 140);
+            const now = new Date().toISOString();
+
+            await env.DB.prepare(`
+                INSERT INTO discount_codes (
+                    code, type, value, min_subtotal_cents, only_country, max_uses, used_count, expires_at, active, note, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, 1, ?, ?)
+                ON CONFLICT(code) DO UPDATE SET
+                    type = excluded.type,
+                    value = excluded.value,
+                    min_subtotal_cents = excluded.min_subtotal_cents,
+                    only_country = excluded.only_country,
+                    max_uses = excluded.max_uses,
+                    expires_at = excluded.expires_at,
+                    active = 1,
+                    note = excluded.note
+            `).bind(code, type, value, minSubtotalCents, onlyCountry, maxUses, expiresAt, note, now).run();
+
+            return new Response(JSON.stringify({ ok: true, code }), { status: 200, headers: jsonHeaders });
+        }
+
+        if (action === "toggle") {
+            const code = normalizeCouponCode(body.code);
+            const active = body.active ? 1 : 0;
+            if (!code) {
+                return new Response(JSON.stringify({ ok: false, error: "MISSING_CODE" }), { status: 400, headers: jsonHeaders });
+            }
+            await env.DB.prepare("UPDATE discount_codes SET active = ? WHERE code = ?").bind(active, code).run();
+            return new Response(JSON.stringify({ ok: true, code, active }), { status: 200, headers: jsonHeaders });
+        }
+
+        if (action === "delete") {
+            const code = normalizeCouponCode(body.code);
+            if (!code) {
+                return new Response(JSON.stringify({ ok: false, error: "MISSING_CODE" }), { status: 400, headers: jsonHeaders });
+            }
+            await env.DB.prepare("DELETE FROM discount_codes WHERE code = ?").bind(code).run();
+            return new Response(JSON.stringify({ ok: true, code }), { status: 200, headers: jsonHeaders });
+        }
+
+        return new Response(JSON.stringify({ ok: false, error: "UNKNOWN_ACTION" }), { status: 400, headers: jsonHeaders });
+    } catch (err) {
+        return new Response(JSON.stringify({ ok: false, error: err.message }), { status: 500, headers: jsonHeaders });
+    }
 }
 
 function generateRandom6DigitOrderId(prefix = "SC") {
@@ -1190,10 +1581,12 @@ async function persistOrderRecord(env, order) {
         INSERT INTO orders (
             order_id, status, payment_method, customer_name, customer_email, customer_phone,
             country_code, shipping_label, address, notes, items_json,
-            subtotal_cents, shipping_cents, total_cents, stripe_session_id, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            subtotal_cents, shipping_cents, discount_code, discount_cents, coupon_redeemed,
+            total_cents, stripe_session_id, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(order_id) DO UPDATE SET
             status = excluded.status,
+            coupon_redeemed = CASE WHEN excluded.coupon_redeemed > orders.coupon_redeemed THEN excluded.coupon_redeemed ELSE orders.coupon_redeemed END,
             stripe_session_id = CASE WHEN excluded.stripe_session_id != '' THEN excluded.stripe_session_id ELSE orders.stripe_session_id END,
             updated_at = excluded.updated_at
     `).bind(
@@ -1210,6 +1603,9 @@ async function persistOrderRecord(env, order) {
         order.items_json,
         order.subtotal_cents,
         order.shipping_cents,
+        order.discount_code || "",
+        Number(order.discount_cents || 0),
+        Number(order.coupon_redeemed || 0),
         order.total_cents,
         order.stripe_session_id || "",
         order.created_at,
@@ -1295,6 +1691,13 @@ function buildOrderEmailsAndPush(order, verifiedItems, isPaidStripe) {
     const totalStr = formatEurFromCents(order.total_cents);
     const subStr = formatEurFromCents(order.subtotal_cents);
     const shipStr = order.shipping_cents === 0 ? "GRATIS (0,00 €)" : formatEurFromCents(order.shipping_cents);
+    const hasDiscount = Number(order.discount_cents || 0) > 0 && Boolean(order.discount_code);
+    const discountStr = hasDiscount ? `-${formatEurFromCents(order.discount_cents)}` : "";
+    const discountHtmlRow = hasDiscount ? `
+                    <tr>
+                        <td style="padding:8px 0; color:#15803d; font-weight:700;">Descuento (${order.discount_code})</td>
+                        <td style="padding:8px 0; text-align:right; color:#15803d; font-weight:700;">${discountStr}</td>
+                    </tr>` : "";
     const itemsHtml = verifiedItems.map(i => `
         <tr>
             <td style="padding:8px 0; border-bottom:1px solid #e2e8f0;">
@@ -1338,6 +1741,7 @@ function buildOrderEmailsAndPush(order, verifiedItems, isPaidStripe) {
                         <td style="padding:8px 0; color:#64748b;">Envío (${order.shipping_label})</td>
                         <td style="padding:8px 0; text-align:right;">${shipStr}</td>
                     </tr>
+                    ${discountHtmlRow}
                     <tr>
                         <td style="padding:10px 0; font-size:16px; font-weight:800;">TOTAL</td>
                         <td style="padding:10px 0; text-align:right; font-size:16px; font-weight:800; color:#0d9488;">${totalStr}</td>
@@ -1366,6 +1770,7 @@ function buildOrderEmailsAndPush(order, verifiedItems, isPaidStripe) {
             <table style="width:100%; border-collapse:collapse; margin:12px 0;">
                 ${itemsHtml}
             </table>
+            ${hasDiscount ? `<p style="color:#15803d;"><strong>🏷️ Cupón aplicado:</strong> ${order.discount_code} (${discountStr})</p>` : ""}
             <h3>Total: ${totalStr}</h3>
             <p><a href="https://www.sivisecraft.es/admin">Abrir Panel /admin de SiviseCraft &rarr;</a></p>
         </div>
@@ -1375,7 +1780,8 @@ function buildOrderEmailsAndPush(order, verifiedItems, isPaidStripe) {
     const pushTitle = isPaidStripe
         ? `💰 Pedido PAGADO ${order.order_id} (${totalStr})`
         : `📱 Nuevo Pedido BIZUM ${order.order_id} (${totalStr})`;
-    const pushBody = `Estado: ${statusBadge}\nCliente: ${order.customer_name} (${order.customer_phone})\nPaís: ${order.country_code} | ${order.address}\n\n${itemsText}`;
+    const discountLine = hasDiscount ? `\n🏷️ Cupón: ${order.discount_code} (${discountStr})` : "";
+    const pushBody = `Estado: ${statusBadge}\nCliente: ${order.customer_name} (${order.customer_phone})\nPaís: ${order.country_code} | ${order.address}${discountLine}\n\n${itemsText}`;
 
     return {
         customerSubject: isPaidStripe
@@ -1428,7 +1834,7 @@ async function handleCreateOrder(request, env, ctx, corsOrigin) {
     const jsonHeaders = { "Content-Type": "application/json", ...getSecurityHeaders(corsOrigin) };
     try {
         const body = await request.json();
-        const { orderId, customer, countryCode, shippingTierLabel, shippingTierId, items } = body || {};
+        const { orderId, customer, countryCode, shippingTierLabel, shippingTierId, discountCode, items } = body || {};
 
         if (!items || !Array.isArray(items) || items.length === 0 || items.length > 30) {
             return new Response(JSON.stringify({ ok: false, error: "INVALID_CART" }), { status: 400, headers: jsonHeaders });
@@ -1450,8 +1856,23 @@ async function handleCreateOrder(request, env, ctx, corsOrigin) {
             verifiedItems.push({ name: product.name, meta: String(item.meta || "").slice(0, 200), qty, unitAmountCents });
         }
 
-        const verifiedShipping = resolveShippingCents(shippingTierLabel, subtotalCents, shippingTierId, countryCode || customer?.countryCode);
+        const resolvedCountryCode = String(countryCode || customer?.countryCode || "ES").toUpperCase();
+        // El envío gratis se evalúa SIEMPRE sobre el subtotal original SIN descuento
+        const verifiedShipping = resolveShippingCents(shippingTierLabel, subtotalCents, shippingTierId, resolvedCountryCode);
         const safeOrderId = await ensureUniqueOrderId(env, orderId);
+
+        let couponEval = { applied: false, valid: true, code: "", discountCents: 0, label: "" };
+        if (String(discountCode || "").trim()) {
+            couponEval = await evaluateDiscountCode(env, discountCode, subtotalCents, verifiedShipping.cents, resolvedCountryCode);
+            if (!couponEval.valid) {
+                return new Response(
+                    JSON.stringify({ ok: false, error: couponEval.error, message: couponEval.message }),
+                    { status: 400, headers: jsonHeaders }
+                );
+            }
+        }
+        const discountCents = couponEval.applied ? couponEval.discountCents : 0;
+        const totalCents = Math.max(0, subtotalCents + verifiedShipping.cents - discountCents);
         const now = new Date().toISOString();
 
         const orderRecord = {
@@ -1461,20 +1882,29 @@ async function handleCreateOrder(request, env, ctx, corsOrigin) {
             customer_name: String(customer?.name || "").slice(0, 120),
             customer_email: String(customer?.email || "").slice(0, 120),
             customer_phone: String(customer?.phone || "").slice(0, 40),
-            country_code: String(countryCode || customer?.countryCode || "ES").toUpperCase().slice(0, 16),
+            country_code: resolvedCountryCode.slice(0, 16),
             shipping_label: verifiedShipping.label,
             address: `${customer?.address || ""}, ${customer?.zip || ""} ${customer?.city || ""}`.trim().slice(0, 260),
             notes: String(customer?.notes || "").slice(0, 300),
             items_json: JSON.stringify(verifiedItems),
             subtotal_cents: subtotalCents,
             shipping_cents: verifiedShipping.cents,
-            total_cents: subtotalCents + verifiedShipping.cents,
+            discount_code: couponEval.applied ? couponEval.code : "",
+            discount_cents: discountCents,
+            coupon_redeemed: couponEval.applied ? 1 : 0,
+            total_cents: totalCents,
             stripe_session_id: "",
             created_at: now,
             updated_at: now
         };
 
         await persistOrderRecord(env, orderRecord);
+
+        if (couponEval.applied && env.DB) {
+            await env.DB.prepare("UPDATE discount_codes SET used_count = used_count + 1 WHERE code = ?")
+                .bind(couponEval.code)
+                .run();
+        }
 
         const notifyTask = dispatchOrderNotifications(env, orderRecord, verifiedItems, false).catch(console.error);
         if (ctx && typeof ctx.waitUntil === "function") {
@@ -1483,7 +1913,14 @@ async function handleCreateOrder(request, env, ctx, corsOrigin) {
             await notifyTask;
         }
 
-        return new Response(JSON.stringify({ ok: true, orderId: safeOrderId, stored: Boolean(env.DB) }), { status: 200, headers: jsonHeaders });
+        return new Response(JSON.stringify({
+            ok: true,
+            orderId: safeOrderId,
+            discountCode: orderRecord.discount_code,
+            discountCents,
+            totalCents,
+            stored: Boolean(env.DB)
+        }), { status: 200, headers: jsonHeaders });
     } catch (err) {
         return new Response(JSON.stringify({ ok: false, error: err.message }), { status: 500, headers: jsonHeaders });
     }
@@ -1536,9 +1973,14 @@ async function handleStripeWebhook(request, env, ctx) {
             await ensureTables(env.DB);
             const existing = await env.DB.prepare("SELECT * FROM orders WHERE order_id = ?").bind(orderId).first();
             if (existing) {
-                await env.DB.prepare("UPDATE orders SET status = 'PAGADO_STRIPE', updated_at = ? WHERE order_id = ?").bind(now, orderId).run();
+                if (existing.discount_code && !Number(existing.coupon_redeemed)) {
+                    await env.DB.prepare("UPDATE discount_codes SET used_count = used_count + 1 WHERE code = ?")
+                        .bind(existing.discount_code).run();
+                }
+                await env.DB.prepare("UPDATE orders SET status = 'PAGADO_STRIPE', coupon_redeemed = CASE WHEN discount_code != '' THEN 1 ELSE coupon_redeemed END, updated_at = ? WHERE order_id = ?")
+                    .bind(now, orderId).run();
                 const verifiedItems = (() => { try { return JSON.parse(existing.items_json || "[]"); } catch { return []; } })();
-                const updatedOrder = { ...existing, status: "PAGADO_STRIPE", updated_at: now };
+                const updatedOrder = { ...existing, status: "PAGADO_STRIPE", coupon_redeemed: existing.discount_code ? 1 : existing.coupon_redeemed, updated_at: now };
                 const notifyTask = dispatchOrderNotifications(env, updatedOrder, verifiedItems, true).catch(console.error);
                 if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(notifyTask);
             }
@@ -1569,8 +2011,30 @@ async function handleAdminOrderStatus(request, env, url, corsOrigin) {
         }
         if (env.DB) {
             await ensureTables(env.DB);
-            await env.DB.prepare("UPDATE orders SET status = ?, updated_at = ? WHERE order_id = ?")
-                .bind(status, new Date().toISOString(), order_id).run();
+            const existing = await env.DB.prepare("SELECT status, discount_code, coupon_redeemed FROM orders WHERE order_id = ?")
+                .bind(order_id).first();
+            const now = new Date().toISOString();
+
+            if (existing && existing.discount_code) {
+                const isRedeemed = Number(existing.coupon_redeemed || 0) === 1;
+                if (status === "CANCELADO" && isRedeemed) {
+                    await env.DB.prepare("UPDATE discount_codes SET used_count = CASE WHEN used_count > 0 THEN used_count - 1 ELSE 0 END WHERE code = ?")
+                        .bind(existing.discount_code).run();
+                    await env.DB.prepare("UPDATE orders SET status = ?, coupon_redeemed = 0, updated_at = ? WHERE order_id = ?")
+                        .bind(status, now, order_id).run();
+                } else if (status !== "CANCELADO" && existing.status === "CANCELADO" && !isRedeemed) {
+                    await env.DB.prepare("UPDATE discount_codes SET used_count = used_count + 1 WHERE code = ?")
+                        .bind(existing.discount_code).run();
+                    await env.DB.prepare("UPDATE orders SET status = ?, coupon_redeemed = 1, updated_at = ? WHERE order_id = ?")
+                        .bind(status, now, order_id).run();
+                } else {
+                    await env.DB.prepare("UPDATE orders SET status = ?, updated_at = ? WHERE order_id = ?")
+                        .bind(status, now, order_id).run();
+                }
+            } else {
+                await env.DB.prepare("UPDATE orders SET status = ?, updated_at = ? WHERE order_id = ?")
+                    .bind(status, now, order_id).run();
+            }
         }
         return new Response(JSON.stringify({ ok: true, order_id, status }), { status: 200, headers: jsonHeaders });
     } catch (err) {

@@ -2544,3 +2544,97 @@ nav ul a.active {
         font-size: 0.82rem;
     }
 }
+
+/* Caja de código de descuento en Checkout */
+.checkout-coupon-box {
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    background: #ffffff;
+    border: 1px dashed rgba(12, 13, 15, 0.22);
+    border-radius: 10px;
+}
+
+.coupon-input-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.coupon-input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-primary);
+    background: var(--bg-primary);
+}
+
+.coupon-input::placeholder {
+    text-transform: none;
+    font-weight: 500;
+}
+
+.coupon-apply-btn {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1.5px solid #0c0d0f;
+    background: #0c0d0f;
+    color: #ffffff;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.coupon-apply-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.coupon-active-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 11px;
+    border-radius: 8px;
+    background: #dcfce7;
+    border: 1px solid #86efac;
+    color: #166534;
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.coupon-active-pill button {
+    background: transparent;
+    border: none;
+    color: #166534;
+    font-size: 1rem;
+    font-weight: 800;
+    cursor: pointer;
+    line-height: 1;
+}
+
+.coupon-msg {
+    font-size: 0.76rem;
+    margin-top: 6px;
+    line-height: 1.35;
+}
+
+.coupon-msg:empty {
+    display: none;
+}
+
+.coupon-msg.ok {
+    color: #15803d;
+    font-weight: 700;
+}
+
+.coupon-msg.err {
+    color: #dc2626;
+    font-weight: 600;
+}

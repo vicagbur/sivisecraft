@@ -1498,6 +1498,145 @@ function toggleCartDrawer(forceState) {
 // CHECKOUT DIRECTO (BIZUM 0% COMISIÓN + STRIPE TARJETA + DIRECCIÓN + WHATSAPP)
 // ============================================================================
 let activePaymentMethod = "bizum"; // 'bizum' (recomendado 0% comisión) o 'stripe'
+let appliedCoupon = null;
+
+function computeActiveCouponDiscount(subtotal, shipping, countryCode) {
+    if (!appliedCoupon || !appliedCoupon.code) {
+        return { valid: false, discount: 0, reason: "" };
+    }
+    const isEn = typeof getCurrentLang === "function" && getCurrentLang() === "en";
+    const subCents = Math.max(0, Math.round(Number(subtotal || 0) * 100));
+    const shipCents = Math.max(0, Math.round(Number(shipping || 0) * 100));
+    const cc = String(countryCode || "ES").toUpperCase();
+    const minCents = Number(appliedCoupon.min_subtotal_cents || 0);
+
+    if (minCents > 0 && subCents < minCents) {
+        return {
+            valid: false,
+            discount: 0,
+            reason: isEn
+                ? `Minimum product spend: ${(minCents / 100).toFixed(2).replace(".", ",")} €`
+                : `Mínimo en productos: ${(minCents / 100).toFixed(2).replace(".", ",")} €`
+        };
+    }
+
+    const onlyCountry = String(appliedCoupon.only_country || "").toUpperCase();
+    if (onlyCountry === "ES" && cc !== "ES") {
+        return {
+            valid: false,
+            discount: 0,
+            reason: isEn ? "Only valid for Spain orders." : "Solo válido para envíos a España."
+        };
+    }
+    if (onlyCountry === "UE") {
+        const tierObj = SHIPPING_COUNTRIES.find(c => c.code === cc);
+        if (cc !== "ES" && (!tierObj || tierObj.tier !== "ue")) {
+            return {
+                valid: false,
+                discount: 0,
+                reason: isEn ? "Only valid for Spain & EU." : "Solo válido para España y Unión Europea."
+            };
+        }
+    }
+
+    if (appliedCoupon.type === "free_shipping" && shipCents <= 0) {
+        return {
+            valid: false,
+            discount: 0,
+            reason: isEn ? "Your shipping is already FREE!" : "¡Tu pedido ya tiene Envío GRATIS!"
+        };
+    }
+
+    let discountCents = 0;
+    if (appliedCoupon.type === "percent") {
+        discountCents = Math.min(subCents, Math.round((subCents * Number(appliedCoupon.value || 0)) / 100));
+    } else if (appliedCoupon.type === "fixed") {
+        discountCents = Math.min(subCents, Math.max(0, Number(appliedCoupon.value || 0)));
+    } else if (appliedCoupon.type === "free_shipping") {
+        discountCents = shipCents;
+    }
+
+    return {
+        valid: discountCents > 0,
+        discount: Number((discountCents / 100).toFixed(2)),
+        reason: ""
+    };
+}
+
+async function applyCheckoutCoupon() {
+    const input = document.getElementById("checkout-coupon-input");
+    const btn = document.getElementById("checkout-coupon-btn");
+    const msgEl = document.getElementById("checkout-coupon-msg");
+    if (!input || !msgEl) return;
+
+    const isEn = typeof getCurrentLang === "function" && getCurrentLang() === "en";
+    const rawCode = input.value.trim().toUpperCase();
+    if (!rawCode) {
+        msgEl.className = "coupon-msg err";
+        msgEl.textContent = isEn ? "Enter a discount code first." : "Introduce un código de descuento.";
+        return;
+    }
+
+    const cart = getCart();
+    if (!cart.length) return;
+    const country = getSelectedCountry();
+    const tier = SHIPPING_TIERS[country.tier] || SHIPPING_TIERS.espana;
+
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = isEn ? "Checking..." : "Validando...";
+    }
+    msgEl.className = "coupon-msg";
+    msgEl.textContent = "";
+
+    try {
+        const resp = await fetch("/api/coupons/validate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                code: rawCode,
+                items: cart,
+                countryCode: country.code,
+                shippingTierId: tier.id,
+                shippingTierLabel: tier.label
+            })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok && data.ok && data.coupon) {
+            appliedCoupon = data.coupon;
+            input.value = "";
+            msgEl.className = "coupon-msg ok";
+            msgEl.textContent = isEn
+                ? `Code ${data.coupon.code} applied (${data.coupon.label})`
+                : `¡Código ${data.coupon.code} aplicado (${data.coupon.label})!`;
+            renderCheckoutSummary();
+            showToast(`🏷️ ${data.coupon.code} (${data.coupon.label})`);
+        } else {
+            msgEl.className = "coupon-msg err";
+            msgEl.textContent = data.message || (isEn ? "Invalid discount code." : "El código de descuento no es válido.");
+        }
+    } catch (_err) {
+        msgEl.className = "coupon-msg err";
+        msgEl.textContent = isEn ? "Connection error validating code." : "Error de conexión al comprobar el código.";
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = isEn ? "Apply" : "Aplicar";
+        }
+    }
+}
+
+function removeCheckoutCoupon() {
+    appliedCoupon = null;
+    const input = document.getElementById("checkout-coupon-input");
+    const msgEl = document.getElementById("checkout-coupon-msg");
+    if (input) input.value = "";
+    if (msgEl) {
+        msgEl.className = "coupon-msg";
+        msgEl.textContent = "";
+    }
+    renderCheckoutSummary();
+}
 
 function openDirectCheckout() {
     const cart = getCart();
@@ -1514,6 +1653,8 @@ function openDirectCheckout() {
     if (statusBadge) statusBadge.style.display = "none";
     const countryBox = document.getElementById("checkout-country-box");
     if (countryBox) countryBox.style.display = "block";
+    const couponBox = document.getElementById("checkout-coupon-box");
+    if (couponBox) couponBox.style.display = "block";
     overlay.classList.add("open");
     const itemsDetails = overlay.querySelector(".checkout-items-details");
     if (itemsDetails) {
@@ -1539,9 +1680,12 @@ function selectPaymentMethod(method) {
     const submitBtn = document.getElementById("checkout-submit-btn");
 
     const cart = getCart();
+    const country = getSelectedCountry();
     const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
-    const shipping = calculateShippingCost(subtotal, getSelectedShippingTierId());
-    const total = subtotal + shipping;
+    // El envío gratis se evalúa sobre el subtotal original SIN descuento
+    const shipping = calculateShippingCost(subtotal, country.tier);
+    const couponInfo = computeActiveCouponDiscount(subtotal, shipping, country.code);
+    const total = Math.max(0, Number((subtotal + shipping - couponInfo.discount).toFixed(2)));
 
     if (method === "bizum") {
         tabBizum?.classList.add("active");
@@ -1564,8 +1708,11 @@ function renderCheckoutSummary() {
     const tierId = country.tier;
     const tier = SHIPPING_TIERS[tierId] || SHIPPING_TIERS.espana;
     const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+    // El envío gratis se evalúa SIEMPRE sobre el subtotal original SIN descuento
     const shipping = calculateShippingCost(subtotal, tierId);
-    const total = subtotal + shipping;
+    const couponInfo = computeActiveCouponDiscount(subtotal, shipping, country.code);
+    const discount = couponInfo.discount;
+    const total = Math.max(0, Number((subtotal + shipping - discount).toFixed(2)));
 
     const checkoutCountrySelect = document.getElementById("checkout-country-select");
     if (checkoutCountrySelect && checkoutCountrySelect.value !== country.code) {
@@ -1588,6 +1735,38 @@ function renderCheckoutSummary() {
     document.getElementById("stripe-total-amount").textContent = formatPrice(total);
     document.getElementById("stripe-subtotal-cost").textContent = formatPrice(subtotal);
     document.getElementById("stripe-shipping-cost").textContent = shipping === 0 ? "GRATIS (0,00 €)" : formatPrice(shipping);
+
+    const discountRow = document.getElementById("stripe-discount-row");
+    const discountLabel = document.getElementById("stripe-discount-label");
+    const discountCost = document.getElementById("stripe-discount-cost");
+    if (discountRow && discountLabel && discountCost) {
+        if (discount > 0 && appliedCoupon) {
+            discountRow.style.display = "flex";
+            discountLabel.textContent = `🏷️ Descuento (${appliedCoupon.code})`;
+            discountCost.textContent = `-${formatPrice(discount)}`;
+        } else {
+            discountRow.style.display = "none";
+        }
+    }
+
+    const activeCouponWrap = document.getElementById("checkout-coupon-active");
+    const couponFormRow = document.getElementById("checkout-coupon-form-row");
+    const couponMsg = document.getElementById("checkout-coupon-msg");
+    if (activeCouponWrap && couponFormRow) {
+        if (appliedCoupon) {
+            activeCouponWrap.style.display = "flex";
+            couponFormRow.style.display = "none";
+            const badgeText = document.getElementById("checkout-coupon-active-text");
+            if (badgeText) badgeText.textContent = `🏷️ ${appliedCoupon.code} (${appliedCoupon.label})`;
+            if (couponMsg && !couponInfo.valid && couponInfo.reason) {
+                couponMsg.className = "coupon-msg err";
+                couponMsg.textContent = couponInfo.reason;
+            }
+        } else {
+            activeCouponWrap.style.display = "none";
+            couponFormRow.style.display = "flex";
+        }
+    }
 
     const listContainer = document.getElementById("stripe-items-list");
     if (listContainer) {
@@ -1624,9 +1803,11 @@ function sendCartDirectViaWhatsApp() {
     const tier = SHIPPING_TIERS[country.tier] || SHIPPING_TIERS.espana;
     const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
     const shipping = calculateShippingCost(subtotal, tier.id);
-    const total = subtotal + shipping;
+    const couponInfo = computeActiveCouponDiscount(subtotal, shipping, country.code);
+    const total = Math.max(0, Number((subtotal + shipping - couponInfo.discount).toFixed(2)));
     const itemsLines = cart.map(i => `• ${i.qty}x ${i.name}${i.meta ? " (" + i.meta + ")" : ""} — ${formatPrice(i.price * i.qty)}`).join("\n");
-    const msg = `¡Hola Víctor! Quiero hacer este pedido en SiviseCraft:\n\n${itemsLines}\n\nDestino: ${country.name}\nEnvío (${tier.label.replace(/\s*\([^)]*€[^)]*\)/g, "")}): ${shipping === 0 ? "GRATIS" : formatPrice(shipping)}\nTotal: ${formatPrice(total)}\n\n¿Me confirmas para pagarlo por Bizum o enlace?`;
+    const discountLine = couponInfo.valid && appliedCoupon ? `\nDescuento (${appliedCoupon.code}): -${formatPrice(couponInfo.discount)}` : "";
+    const msg = `¡Hola Víctor! Quiero hacer este pedido en SiviseCraft:\n\n${itemsLines}\n\nDestino: ${country.name}\nEnvío (${tier.label.replace(/\s*\([^)]*€[^)]*\)/g, "")}): ${shipping === 0 ? "GRATIS" : formatPrice(shipping)}${discountLine}\nTotal: ${formatPrice(total)}\n\n¿Me confirmas para pagarlo por Bizum o enlace?`;
     trackHoldingEvent("checkout_whatsapp_shortcut", `${cart.length} artículos`);
     window.open(`https://wa.me/${STORE_CONFIG.whatsappNumber}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
 }
@@ -1649,7 +1830,10 @@ async function submitDirectOrder(e) {
     const tier = SHIPPING_TIERS[tierId] || SHIPPING_TIERS.espana;
     const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
     const shipping = calculateShippingCost(subtotal, tierId);
-    const total = subtotal + shipping;
+    const couponInfo = computeActiveCouponDiscount(subtotal, shipping, country.code);
+    const activeDiscountCode = couponInfo.valid && appliedCoupon ? appliedCoupon.code : "";
+    const discount = couponInfo.discount;
+    const total = Math.max(0, Number((subtotal + shipping - discount).toFixed(2)));
     let orderId = "SC-" + Math.floor(100000 + Math.random() * 900000);
 
     lastCompletedOrder = {
@@ -1667,6 +1851,8 @@ async function submitDirectOrder(e) {
         shippingLabel: tier.label,
         subtotal,
         shipping,
+        discountCode: activeDiscountCode,
+        discount,
         total,
         notes,
         status: activePaymentMethod === "bizum"
@@ -1674,10 +1860,6 @@ async function submitDirectOrder(e) {
             : "Iniciando pago en Stripe...",
         items: [...cart]
     };
-
-    // Guardamos siempre el pedido en "Mis Pedidos / Seguimiento" del cliente
-    saveCompletedOrder(lastCompletedOrder);
-    trackHoldingEvent("order_submitted", activePaymentMethod);
 
     const proc = document.getElementById("stripe-processing");
     const procTitle = document.getElementById("stripe-processing-title");
@@ -1700,6 +1882,7 @@ async function submitDirectOrder(e) {
                     shippingTierId: tier.id,
                     shippingTierLabel: tier.label,
                     shippingCost: shipping,
+                    discountCode: activeDiscountCode,
                     items: cart,
                     originUrl: window.location.origin
                 })
@@ -1711,12 +1894,23 @@ async function submitDirectOrder(e) {
                     if (data.orderId && data.orderId !== orderId) {
                         orderId = data.orderId;
                         lastCompletedOrder.orderId = data.orderId;
-                        saveCompletedOrder(lastCompletedOrder);
                     }
+                    saveCompletedOrder(lastCompletedOrder);
+                    trackHoldingEvent("order_submitted", activePaymentMethod);
+                    appliedCoupon = null;
                     saveCart([]);
                     window.location.href = data.url;
                     return;
                 }
+            } else if (resp.status >= 400 && resp.status < 500) {
+                const errData = await resp.json().catch(() => ({}));
+                proc.classList.remove("active");
+                if (String(errData.error || "").startsWith("COUPON_")) {
+                    appliedCoupon = null;
+                    renderCheckoutSummary();
+                }
+                showToast(errData.message || "Revisa los datos o el cupón de descuento.");
+                return;
             }
         } catch (err) {
             // En entorno local sin Worker activo continúa al simulador local
@@ -1738,6 +1932,7 @@ async function submitDirectOrder(e) {
                     countryCode: country.code,
                     shippingTierId: tier.id,
                     shippingTierLabel: tier.label,
+                    discountCode: activeDiscountCode,
                     items: cart
                 })
             });
@@ -1746,13 +1941,25 @@ async function submitDirectOrder(e) {
                 if (data && data.orderId && data.orderId !== orderId) {
                     orderId = data.orderId;
                     lastCompletedOrder.orderId = data.orderId;
-                    saveCompletedOrder(lastCompletedOrder);
                 }
+            } else if (resp.status >= 400 && resp.status < 500) {
+                const errData = await resp.json().catch(() => ({}));
+                proc.classList.remove("active");
+                if (String(errData.error || "").startsWith("COUPON_")) {
+                    appliedCoupon = null;
+                    renderCheckoutSummary();
+                }
+                showToast(errData.message || "No se pudo validar el código de descuento.");
+                return;
             }
         } catch (_err) {
             // Si está en local sin Worker continúa sin bloquear
         }
     }
+
+    saveCompletedOrder(lastCompletedOrder);
+    trackHoldingEvent("order_submitted", activePaymentMethod);
+    appliedCoupon = null;
 
     setTimeout(() => {
         proc.classList.remove("active");
@@ -1772,6 +1979,10 @@ function showOrderSuccessModal(orderObj) {
     const shipEl = document.getElementById("stripe-shipping-cost");
     const listContainer = document.getElementById("stripe-items-list");
     const countryBox = document.getElementById("checkout-country-box");
+    const couponBox = document.getElementById("checkout-coupon-box");
+    const discountRow = document.getElementById("stripe-discount-row");
+    const discountLabel = document.getElementById("stripe-discount-label");
+    const discountCost = document.getElementById("stripe-discount-cost");
     const statusBadge = document.getElementById("stripe-summary-status-badge");
 
     const isBizum = String(orderObj.method || "").toLowerCase().includes("bizum");
@@ -1780,6 +1991,16 @@ function showOrderSuccessModal(orderObj) {
     if (subEl) subEl.textContent = formatPrice(orderObj.subtotal || 0);
     if (shipEl) shipEl.textContent = (orderObj.shipping === 0) ? "GRATIS (0,00 €)" : formatPrice(orderObj.shipping || 0);
     if (countryBox) countryBox.style.display = "none";
+    if (couponBox) couponBox.style.display = "none";
+    if (discountRow && discountLabel && discountCost) {
+        if (orderObj.discount > 0 && orderObj.discountCode) {
+            discountRow.style.display = "flex";
+            discountLabel.textContent = `🏷️ Descuento (${orderObj.discountCode})`;
+            discountCost.textContent = `-${formatPrice(orderObj.discount)}`;
+        } else {
+            discountRow.style.display = "none";
+        }
+    }
 
     if (statusBadge) {
         statusBadge.style.display = "inline-flex";
@@ -1944,6 +2165,7 @@ function sendOrderViaWhatsApp() {
         `🧾 *Pedido:* ${o.orderId}\n` +
         `💳 *Pago:* ${o.method}\n` +
         `🚚 *Envío:* ${o.shippingLabel} (${o.shipping === 0 ? "GRATIS" : formatPrice(o.shipping)})\n` +
+        (o.discount > 0 && o.discountCode ? `🏷️ *Descuento (${o.discountCode}):* -${formatPrice(o.discount)}\n` : "") +
         `💰 *Total:* ${formatPrice(o.total)}\n\n` +
         `📦 *Productos:*\n${itemsLines}\n\n` +
         `📍 *Datos de entrega:*\n${o.name}\n${o.address}\nTel: ${o.phone} | Email: ${o.email}` +
@@ -2077,6 +2299,18 @@ function injectSharedStoreModals() {
                         <div id="checkout-shipping-eta" style="font-size:0.75rem; color:var(--accent-pichi); margin-top:5px; font-weight:600;"></div>
                     </div>
 
+                    <div id="checkout-coupon-box" class="checkout-coupon-box">
+                        <div id="checkout-coupon-form-row" class="coupon-input-row">
+                            <input type="text" id="checkout-coupon-input" class="coupon-input" placeholder="¿Tienes un código de descuento?" maxlength="32" onkeydown="if(event.key==='Enter'){event.preventDefault(); applyCheckoutCoupon();}">
+                            <button type="button" id="checkout-coupon-btn" class="coupon-apply-btn" onclick="applyCheckoutCoupon()">Aplicar</button>
+                        </div>
+                        <div id="checkout-coupon-active" class="coupon-active-pill" style="display:none;">
+                            <span id="checkout-coupon-active-text"></span>
+                            <button type="button" onclick="removeCheckoutCoupon()" aria-label="Quitar código">&times;</button>
+                        </div>
+                        <div id="checkout-coupon-msg" class="coupon-msg"></div>
+                    </div>
+
                     <details class="checkout-items-details" open>
                         <summary class="checkout-items-toggle">Ver artículos y desglose</summary>
                         <div id="stripe-items-list" style="margin-top: 12px; max-height: 240px; overflow-y:auto;"></div>
@@ -2087,6 +2321,10 @@ function injectSharedStoreModals() {
                         <div class="stripe-fee-row">
                             <span>Gastos de Envío</span>
                             <span id="stripe-shipping-cost" style="font-weight:700; color:var(--accent-pichi);">0,00 €</span>
+                        </div>
+                        <div id="stripe-discount-row" class="stripe-fee-row" style="display:none; color:#15803d;">
+                            <span id="stripe-discount-label" style="font-weight:700;">🏷️ Descuento</span>
+                            <span id="stripe-discount-cost" style="font-weight:800;">-0,00 €</span>
                         </div>
                     </details>
                     <div class="checkout-promise-box" style="margin-top:16px; padding:12px; background:#fff; border:1px solid var(--border); border-radius:var(--radius-md); font-size:0.78rem; color:var(--text-secondary);">
@@ -2966,8 +3204,10 @@ function applyEnglishTranslationsIfNeeded() {
         "chk-zip": "ZIP / Postal Code *",
         "chk-city": "City / State *",
         "chk-notes": "Optional notes (custom colors, names...)",
+        "checkout-coupon-input": "Discount code",
         "tracking-search-input": "Search by order code (e.g. SC-48291)..."
     };
+    setText("#checkout-coupon-btn", "Apply");
     Object.entries(phMap).forEach(([id, ph]) => {
         const el = document.getElementById(id);
         if (el) el.placeholder = ph;
