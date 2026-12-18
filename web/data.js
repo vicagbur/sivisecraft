@@ -631,11 +631,11 @@ const VERIFIED_REVIEWS = [
 // ============================================================================
 const PASSPORT_DATA = {
     stats: {
-        totalOrders: 271,
+        totalOrders: 272,
         totalCountries: 23,
-        totalCities: 79,
+        totalCities: 80,
         averageRating: "4.9★",
-        kmTraveled: "+87.700 km",
+        kmTraveled: "+89.300 km",
         bambuHours: "+2.450 h"
     },
     unlockedCountries: [
@@ -725,9 +725,9 @@ const PASSPORT_DATA = {
             flag: "🇦🇹",
             name: "Austria",
             status: "Desbloqueado",
-            orders: 2,
+            orders: 3,
             percentage: 1,
-            cities: ["Wels", "Viena"]
+            cities: ["Wels", "Viena", "Taxenbach"]
         },
         {
             code: "FI",
@@ -2902,7 +2902,7 @@ function applyEnglishTranslationsIfNeeded() {
     const promoBar = document.querySelector(".top-promo-bar");
     if (promoBar) {
         if (window.location.pathname.includes("pasaporte")) {
-            promoBar.innerHTML = `🌍 <strong>PASSPORT:</strong> 23 Countries & +79 Cities<span class="promo-desktop-only"> <span class="sep">|</span> 🚚 Spain <strong>6,00 €</strong> • 🇪🇺 EU <strong>15,00 €</strong> • ✈️ Worldwide Tracked <span class="sep">|</span> 💳 Stripe / Bizum</span>`;
+            promoBar.innerHTML = `🌍 <strong>PASSPORT:</strong> 23 Countries & +80 Cities<span class="promo-desktop-only"> <span class="sep">|</span> 🚚 Spain <strong>6,00 €</strong> • 🇪🇺 EU <strong>15,00 €</strong> • ✈️ Worldwide Tracked <span class="sep">|</span> 💳 Stripe / Bizum</span>`;
         } else {
             promoBar.innerHTML = `🎁 <strong>FREE SHIPPING</strong> Spain >45€ • 🇪🇺 EU >90€<span class="promo-desktop-only"> <span class="sep">|</span> 🚚 Spain <strong>6,00 €</strong> • 🇪🇺 EU <strong>15,00 €</strong> • ✈️ Worldwide Tracked <span class="sep">|</span> 💳 Secure Stripe Checkout</span>`;
         }
